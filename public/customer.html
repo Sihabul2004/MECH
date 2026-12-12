@@ -5,7 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>MECH: Book a car or bike repair</title>
 <meta name="claude:search" content="Customer side of the MECH car and bike repair marketplace for Dhaka. Book roadside SOS, home service or a workshop visit in four steps, track a booking with a code and phone number, accept a quote, pay by bKash, Nagad or cash, and leave a review. Uses sample data. Charcoal, steel blue and burnt orange.">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;700;800&family=Public+Sans:wght@400;500;600&display=swap">
+<meta name="theme-color" content="#23272d">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='9' fill='none' stroke='%233f6b8f' stroke-width='5'/%3E%3Cpath d='M20 20l8 8' stroke='%23c4541f' stroke-width='4' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;700;800&family=Public+Sans:wght@400;500;600&family=Noto+Sans+Bengali:wght@400;600;700&display=swap">
 <style>
 :root{--bg:#f5f5f2;--sf:#fff;--ink:#23272d;--mute:#69717b;--line:#dcdcd6;--steel:#3f6b8f;--or:#c4541f;--ok:#2f7d4f;--bad:#b3322d;--sel:#23272d;--seltx:#fff;
 color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
@@ -52,11 +54,18 @@ textarea{min-height:80px;resize:vertical}
 #toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(20px + env(safe-area-inset-bottom,0px));background:var(--sel);color:var(--seltx);padding:10px 18px;border-radius:8px;font-weight:600;opacity:0;pointer-events:none;transition:opacity .2s}#toast.on{opacity:1}
 @media(prefers-reduced-motion:reduce){#toast{transition:none}}
 @media(max-width:420px){.opts.two{grid-template-columns:1fr}.card dl{grid-template-columns:90px 1fr}}
+html[lang=bn] *{font-family:"Noto Sans Bengali","Public Sans",system-ui,sans-serif!important}
+a.btn{display:inline-block;text-decoration:none}a{color:var(--steel)}
+.hero{padding:8px 0 26px}.hero h1{font-size:38px;max-width:14em}.hero .lead{font-size:17px;max-width:34em}
+.modes{display:grid;gap:10px;margin:8px 0 26px}
+.how{list-style:none;counter-reset:s;margin:8px 0 26px;padding:0}.how li{counter-increment:s;position:relative;padding:0 0 16px 46px}
+.how li::before{content:counter(s);position:absolute;left:0;top:0;width:32px;height:32px;border-radius:50%;background:var(--sel);color:var(--seltx);font:700 15px Archivo,sans-serif;display:flex;align-items:center;justify-content:center}
+.how b{display:block;font:700 16px Archivo,sans-serif}.how span{color:var(--mute);font-size:14px}
 </style>
 </head>
 <body>
 <div class="wrap">
- <header class="top"><div class="brand"><svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="9" fill="none" stroke="#3f6b8f" stroke-width="5" stroke-dasharray="4.4 3.4"/><circle cx="16" cy="16" r="6" fill="none" stroke="currentColor" stroke-width="3"/><path d="M20 20l8 8" stroke="#c4541f" stroke-width="4" stroke-linecap="round"/></svg>MECH</div></header>
+ <header class="top"><div class="brand"><svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="9" fill="none" stroke="#3f6b8f" stroke-width="5" stroke-dasharray="4.4 3.4"/><circle cx="16" cy="16" r="6" fill="none" stroke="currentColor" stroke-width="3"/><path d="M20 20l8 8" stroke="#c4541f" stroke-width="4" stroke-linecap="round"/></svg>MECH</div><button class="btn ghost" id="lang" data-lang="toggle" style="padding:7px 14px"></button></header>
  <nav class="tabs" id="tabs" role="tablist"></nav>
  <main id="view"></main>
 </div>
@@ -76,11 +85,11 @@ const wsn=id=>WS.find(w=>w.id===id);
 const when=t=>{const d=new Date(t);return isNaN(d)?"":d.toLocaleString("en-GB",{day:"numeric",month:"short",hour:"numeric",minute:"2-digit"})};
 function adapt(x){const pays=(x.payments||[]).filter(p=>p.status!=="rejected"),p=pays[pays.length-1];
  return{code:x.code,phone:x.phone,veh:(x.vehicle_type==="car"?"Car":"Bike")+(x.vehicle_model?" · "+x.vehicle_model:""),mode:x.mode,svcN:x.service||"Repair",
-  w:x.workshop?{n:x.workshop.name,a:x.workshop.area}:null,status:x.status,price:x.quoted_price==null?null:+x.quoted_price,
+  w:x.workshop?{n:x.workshop.name,a:x.workshop.area,ph:x.workshop.phone,ad:x.workshop.address}:null,status:x.status,price:x.quoted_price==null?null:+x.quoted_price,
   pay:p?{method:p.method,status:p.status}:null,rev:x.reviewed?1:0,
   ev:(x.events||[]).map(e=>[/^Payment/.test(e.note||"")?"payment":e.status,when(e.created_at)+(e.note?" · "+e.note:"")])}}
 const api={
- create:async f=>(await call("POST","/bookings",{name:f.name.trim(),phone:f.phone,vehicle_type:f.vt,vehicle_model:f.model.trim(),mode:f.mode,service_id:f.svc,description:f.desc.trim(),address:f.addr.trim(),workshop_id:f.ws||null})).code,
+ create:async f=>(await call("POST","/bookings",{name:f.name.trim(),phone:f.phone,vehicle_type:f.vt,vehicle_model:f.model.trim(),mode:f.mode,service_id:f.svc,description:f.desc.trim(),address:f.addr.trim(),workshop_id:f.ws||null,lat:f.lat||null,lng:f.lng||null})).code,
  find:async(code,phone)=>adapt(await call("GET","/bookings/track?code="+encodeURIComponent(code.trim())+"&phone="+encodeURIComponent(phone))),
  accept:b=>call("POST",`/bookings/${b.code}/accept`,{phone:b.phone}),
  cancel:b=>call("POST",`/bookings/${b.code}/cancel`,{phone:b.phone}),
@@ -88,15 +97,54 @@ const api={
  review:(b,r)=>call("POST",`/bookings/${b.code}/review`,{phone:b.phone,rating:r})
 };
 /* ---- UI ---- */
-const S={tab:"book",step:1,f:{vt:"bike",mode:"sos",svc:null,name:"",phone:"",addr:"",desc:"",model:"",ws:""},done:null,found:null,tq:{code:"",phone:""},user:null,mine:[],loadErr:"",auth:"login",otp:null,rate:0,err:""};
+const S={tab:"home",step:1,f:{vt:"bike",mode:"sos",svc:null,name:"",phone:"",addr:"",desc:"",model:"",ws:"",lat:null,lng:null},done:null,found:null,tq:{code:"",phone:""},user:null,mine:[],loadErr:"",auth:"login",otp:null,rate:0,err:""};
 const $=s=>document.querySelector(s);
+const BN={"Home":"হোম","Book a repair":"মেরামত বুক করুন","Track":"ট্র্যাক করুন","Account":"অ্যাকাউন্ট","My bookings":"আমার বুকিং",
+"Broken down? Get a mechanic fast.":"গাড়ি বা বাইক নষ্ট? দ্রুত মিস্ত্রি পান।","Book roadside help, a home visit or a workshop slot for your car or bike. Workshops near you send their price before you commit.":"রাস্তায় সহায়তা, বাসায় সার্ভিস বা ওয়ার্কশপে সময় বুক করুন। সিদ্ধান্ত নেওয়ার আগেই কাছের ওয়ার্কশপ দাম জানাবে।",
+"Get SOS help":"জরুরি সহায়তা নিন","Book a workshop":"ওয়ার্কশপ বুক করুন","Three ways to get it fixed":"মেরামতের তিনটি উপায়","How it works":"কীভাবে কাজ করে",
+"Tell us what is wrong":"সমস্যাটি জানান","Pick your vehicle, the service and where you are.":"যানবাহন, সেবা আর আপনার অবস্থান বেছে নিন।","Workshops send quotes":"ওয়ার্কশপ দাম জানাবে","You see the price and arrival time before you agree.":"রাজি হওয়ার আগেই দাম আর পৌঁছানোর সময় দেখতে পাবেন।",
+"Accept and pay":"গ্রহণ করে পরিশোধ করুন","Pay by bKash, Nagad or cash. Your phone number is shared only now.":"বিকাশ, নগদ বা নগদ টাকায় দিন। আপনার ফোন নম্বর শুধু এই পর্যায়ে জানানো হয়।","Get it fixed and rate it":"ঠিক করিয়ে রেটিং দিন","Your review helps other drivers choose well.":"আপনার রিভিউ অন্য চালকদের ভালো বেছে নিতে সাহায্য করে।",
+"Own a garage?":"আপনার কি গ্যারেজ আছে?","Join MECH to receive requests from drivers near you.":"আপনার কাছের চালকদের অনুরোধ পেতে MECH-এ যোগ দিন।","Register your workshop":"আপনার ওয়ার্কশপ নিবন্ধন করুন","MECH · Dhaka, Bangladesh":"MECH · ঢাকা, বাংলাদেশ",
+"What do you need fixed?":"কী ঠিক করাতে চান?","Pick your vehicle and how you want it handled.":"আপনার যানবাহন বেছে নিন এবং কীভাবে সেবা চান তা ঠিক করুন।","Bike":"বাইক","Motorcycle or scooter":"মোটরসাইকেল বা স্কুটার","Car":"গাড়ি","Sedan, SUV or microbus":"সেডান, এসইউভি বা মাইক্রোবাস",
+"SOS roadside":"জরুরি সড়ক সহায়তা (SOS)","Stuck right now. A nearby workshop comes to you.":"এখন আটকে আছেন। কাছের ওয়ার্কশপ আপনার কাছে আসবে।","In-Home":"বাসায় সার্ভিস","A mechanic visits your home or office.":"মিস্ত্রি আপনার বাসা বা অফিসে আসবেন।","In-Workshop":"ওয়ার্কশপে সার্ভিস","You drive or ride to a workshop you choose.":"আপনার বেছে নেওয়া ওয়ার্কশপে যানবাহন নিয়ে যাবেন।",
+"Next":"পরবর্তী","Back":"পেছনে","Which service?":"কোন সেবা দরকার?","These are available for roadside help.":"রাস্তায় সহায়তার জন্য এই সেবাগুলো পাওয়া যায়।","Typical prices are a guide. The workshop confirms the exact quote.":"দাম আনুমানিক। ওয়ার্কশপ সঠিক দাম জানাবে।",
+"Battery jump-start / replacement":"ব্যাটারি জাম্প-স্টার্ট / পরিবর্তন","Flat tyre / puncture repair":"টায়ার পাংচার মেরামত","Towing":"টোয়িং (টেনে নেওয়া)","Out of fuel delivery":"জ্বালানি শেষ, তেল পৌঁছে দেওয়া","Engine oil change":"ইঞ্জিন অয়েল পরিবর্তন","General service / tune-up":"সাধারণ সার্ভিস / টিউন-আপ","Brake pads / brake service":"ব্রেক প্যাড / ব্রেক সার্ভিস","AC service & gas refill":"এসি সার্ভিস ও গ্যাস রিফিল","Chain & sprocket service":"চেইন ও স্প্রকেট সার্ভিস","Denting & painting":"ডেন্টিং ও পেইন্টিং","Diagnostics (engine light / scan)":"ডায়াগনস্টিক (ইঞ্জিন লাইট / স্ক্যান)",
+"Your details":"আপনার তথ্য","We only share your phone number with a workshop after you accept its quote.":"আপনি দাম গ্রহণ করার পরেই শুধু ওয়ার্কশপকে আপনার ফোন নম্বর জানানো হয়।","Your name":"আপনার নাম","Phone number":"ফোন নম্বর","Vehicle model":"যানবাহনের মডেল","(optional)":"(ঐচ্ছিক)",
+"Where are you now?":"আপনি এখন কোথায়?","Address":"ঠিকানা","Workshop":"ওয়ার্কশপ","Workshop (optional)":"ওয়ার্কশপ (ঐচ্ছিক)","Choose a workshop":"ওয়ার্কশপ বেছে নিন","Any available workshop":"যেকোনো ওয়ার্কশপ","What is wrong?":"সমস্যা কী?","Review":"যাচাই করুন",
+"Use my current location":"আমার বর্তমান অবস্থান ব্যবহার করুন","Location pinned. Adding a landmark in the address helps the mechanic find you.":"অবস্থান নেওয়া হয়েছে। ঠিকানায় কাছের কোনো চেনা জায়গা লিখলে মিস্ত্রির খুঁজে পেতে সুবিধা হবে।","Location saved":"অবস্থান সংরক্ষিত হয়েছে",
+"Check and send":"দেখে নিয়ে পাঠান","Vehicle":"যানবাহন","Type":"ধরন","Service":"সেবা","Location":"অবস্থান","Contact":"যোগাযোগ","Problem":"সমস্যা","First available workshop to quote":"প্রথম যে ওয়ার্কশপ দাম জানাবে","Send request":"অনুরোধ পাঠান",
+"Request sent":"অনুরোধ পাঠানো হয়েছে","Save this code. You need it with your phone number to track the booking.":"এই কোডটি সংরক্ষণ করুন। বুকিং ট্র্যাক করতে ফোন নম্বরের সাথে এটি লাগবে।","Workshops near you will send a quote. Open Track to see it.":"কাছের ওয়ার্কশপ দাম জানাবে। দেখতে ‘ট্র্যাক করুন’ খুলুন।","Track this booking":"এই বুকিং ট্র্যাক করুন","Book another":"আরেকটি বুক করুন",
+"Track a booking":"বুকিং ট্র্যাক করুন","Enter your booking code and the phone number you booked with.":"আপনার বুকিং কোড এবং বুকিংয়ের সময় দেওয়া ফোন নম্বর লিখুন।","Booking code":"বুকিং কোড","Find booking":"বুকিং খুঁজুন",
+"Waiting for a quote":"দামের অপেক্ষায়","Quote received":"দাম পাওয়া গেছে","Quote accepted":"দাম গ্রহণ করা হয়েছে","Work in progress":"কাজ চলছে","Completed":"সম্পন্ন","Cancelled":"বাতিল","Payment":"পেমেন্ট","Payment confirmed":"পেমেন্ট নিশ্চিত","Payment rejected":"পেমেন্ট গ্রহণ হয়নি",
+"Quote":"দাম","Waiting for a workshop":"ওয়ার্কশপের অপেক্ষায়","Call":"ফোন","Progress":"অগ্রগতি","Cancel booking":"বুকিং বাতিল করুন","Decline":"বাদ দিন","Accept quote":"দাম গ্রহণ করুন","Accepting shares your phone number with the workshop so they can confirm the visit.":"গ্রহণ করলে ওয়ার্কশপ আপনার ফোন নম্বর পাবে, যাতে তারা আসার সময় নিশ্চিত করতে পারে।",
+"Method":"পদ্ধতি","bKash":"বিকাশ","Nagad":"নগদ","Cash to the workshop":"ওয়ার্কশপে নগদ","Transaction ID":"ট্রানজেকশন আইডি","(bKash or Nagad)":"(বিকাশ বা নগদ)","I have paid":"আমি পরিশোধ করেছি","Confirmed by workshop":"ওয়ার্কশপ নিশ্চিত করেছে","Waiting for the workshop to confirm":"ওয়ার্কশপের নিশ্চিতকরণের অপেক্ষায়",
+"How was the job?":"কাজটি কেমন হয়েছে?","Send review":"রিভিউ পাঠান","Thanks for your review":"রিভিউয়ের জন্য ধন্যবাদ","Your review is saved.":"আপনার রিভিউ সংরক্ষিত হয়েছে।",
+"Your account":"আপনার অ্যাকাউন্ট","An account keeps all your bookings in one place. You can still book without one.":"অ্যাকাউন্টে আপনার সব বুকিং এক জায়গায় থাকে। অ্যাকাউন্ট ছাড়াও বুক করা যায়।","Log in":"লগ ইন","Create account":"অ্যাকাউন্ট খুলুন","Full name":"পূর্ণ নাম","Email":"ইমেইল","Password":"পাসওয়ার্ড","(8 characters or more)":"(কমপক্ষে ৮ অক্ষর)",
+"Check your email":"ইমেইল দেখুন","Code":"কোড","Verify":"যাচাই করুন","Your bookings":"আপনার বুকিং","No bookings yet. Book a repair and it shows up here.":"এখনও কোনো বুকিং নেই। মেরামত বুক করলে এখানে দেখা যাবে।","Open":"খুলুন","Log out":"লগ আউট","Account created":"অ্যাকাউন্ট খোলা হয়েছে","Quote accepted":"দাম গ্রহণ করা হয়েছে","Booking cancelled":"বুকিং বাতিল হয়েছে","Payment sent":"পেমেন্ট পাঠানো হয়েছে","Loading services…":"সেবার তালিকা লোড হচ্ছে…",
+"Choose a service to continue.":"চালিয়ে যেতে একটি সেবা বেছে নিন।","Enter your name.":"আপনার নাম লিখুন।","Enter a valid Bangladesh mobile number, like 01712345678.":"সঠিক বাংলাদেশি মোবাইল নম্বর দিন, যেমন 01712345678।","Tell us where the vehicle is.":"যানবাহনটি কোথায় আছে জানান।","Choose a workshop.":"একটি ওয়ার্কশপ বেছে নিন।","Enter the transaction ID from your payment message.":"পেমেন্টের মেসেজ থেকে ট্রানজেকশন আইডি লিখুন।","Pick a rating from 1 to 5":"১ থেকে ৫ এর মধ্যে রেটিং দিন",
+"Enter your name and a valid email.":"আপনার নাম ও সঠিক ইমেইল দিন।","Enter a valid Bangladesh mobile number.":"সঠিক বাংলাদেশি মোবাইল নম্বর দিন।","Password needs 8 characters or more.":"পাসওয়ার্ড কমপক্ষে ৮ অক্ষরের হতে হবে।","Wrong email or password":"ইমেইল বা পাসওয়ার্ড ভুল","Wrong email or password.":"ইমেইল বা পাসওয়ার্ড ভুল।","Email not verified":"ইমেইল যাচাই করা হয়নি","Invalid code":"কোডটি সঠিক নয়","Code expired. Please register again.":"কোডের মেয়াদ শেষ। আবার নিবন্ধন করুন।","Email already registered":"এই ইমেইল আগে থেকেই নিবন্ধিত",
+"Booking not found. Check the code and phone number.":"বুকিং পাওয়া যায়নি। কোড ও ফোন নম্বর দেখে নিন।","Cannot reach the server. Check your connection and try again.":"সার্ভারে যোগাযোগ করা যাচ্ছে না। ইন্টারনেট দেখে আবার চেষ্টা করুন।","Something went wrong. Try again.":"কিছু একটা সমস্যা হয়েছে। আবার চেষ্টা করুন।",
+"Location is not available on this device. Type your address instead.":"এই ডিভাইসে অবস্থান পাওয়া যাচ্ছে না। ঠিকানা লিখে দিন।","Could not get your location. Allow location access or type your address.":"অবস্থান পাওয়া যায়নি। অবস্থানের অনুমতি দিন অথবা ঠিকানা লিখুন।","Road, area, nearby landmark":"রাস্তা, এলাকা, কাছের চেনা জায়গা"};
+const BNX=[[/^From about (.*)$/,"আনুমানিক শুরু $1"],[/^Step (\d) of 4$/,"ধাপ $1 / ৪"],[/^Hi, (.*)$/,"হ্যালো, $1"],[/^(.*) quoted (৳.*)$/,"$1 দাম দিয়েছে $2"],[/^Pay (৳.*)$/,"পরিশোধ করুন $1"],
+[/^(.*) · (.*) · rated (.*)$/,"$1 · $2 · রেটিং $3"],[/^We sent a 6-digit code to (.*)\. It expires in 10 minutes\.$/,"আমরা $1 ঠিকানায় ৬ সংখ্যার একটি কোড পাঠিয়েছি। কোডটি ১০ মিনিট পর্যন্ত কার্যকর।"]];
+let LANG=(()=>{try{return localStorage.getItem("mech_lang")||"en"}catch(e){return"en"}})();
+function tr(s){if(LANG!=="bn"||!s)return s;const k=String(s).trim();if(!k)return s;let o=BN[k];if(o==null)for(const[re,to]of BNX)if(re.test(k)){o=k.replace(re,to);break}return o==null?s:String(s).replace(k,()=>o)}
+function translate(){if(LANG!=="bn")return;const w=document.createTreeWalker(document.querySelector(".wrap"),NodeFilter.SHOW_TEXT);let n;while((n=w.nextNode())){if(n.parentNode.id==="lang")continue;const v=tr(n.nodeValue);if(v!==n.nodeValue)n.nodeValue=v}document.querySelectorAll("[placeholder]").forEach(e=>{e.placeholder=tr(e.placeholder)})}
+function setLang(l){LANG=l;try{localStorage.setItem("mech_lang",l)}catch(e){}render()}
+
 const esc=t=>String(t??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const tk=n=>"৳ "+Number(n).toLocaleString("en-IN");
 const okPhone=p=>/^(\+?88)?01[3-9]\d{8}$/.test(p.replace(/[\s-]/g,""));
 const nPhone=p=>p.replace(/\D/g,"").slice(-11);
-function toast(m){const t=$("#toast");t.textContent=m;t.classList.add("on");clearTimeout(toast.h);toast.h=setTimeout(()=>t.classList.remove("on"),2400)}
-const opt=(attr,val,on,title,sub,cls="")=>`<button class="opt ${cls}" ${attr}="${val}" aria-pressed="${on}"><b>${title}</b><span>${sub}</span></button>`;
+function toast(m){const t=$("#toast");t.textContent=tr(m);t.classList.add("on");clearTimeout(toast.h);toast.h=setTimeout(()=>t.classList.remove("on"),2400)}
+const opt=(attr,val,on,title,sub,cls="")=>`<button class="opt ${cls}" ${attr}="${val}" aria-pressed="${on}"><b>${esc(title)}</b><span>${esc(sub)}</span></button>`;
 
+function home(){
+ const m=(k,t,sub,c="")=>`<button class="opt ${c}" data-start="${k}"><b>${t}</b><span>${sub}</span></button>`;
+ return `<section class="hero"><h1>Broken down? Get a mechanic fast.</h1><p class="lead">Book roadside help, a home visit or a workshop slot for your car or bike. Workshops near you send their price before you commit.</p><div class="act"><button class="btn" data-start="sos">Get SOS help</button><button class="btn alt" data-start="in_workshop">Book a workshop</button></div></section>
+ <h2>Three ways to get it fixed</h2><div class="modes">${m("sos","SOS roadside","Stuck right now. A nearby workshop comes to you.","sos")}${m("in_home","In-Home","A mechanic visits your home or office.")}${m("in_workshop","In-Workshop","You drive or ride to a workshop you choose.")}</div>
+ <h2>How it works</h2><ol class="how"><li><b>Tell us what is wrong</b><span>Pick your vehicle, the service and where you are.</span></li><li><b>Workshops send quotes</b><span>You see the price and arrival time before you agree.</span></li><li><b>Accept and pay</b><span>Pay by bKash, Nagad or cash. Your phone number is shared only now.</span></li><li><b>Get it fixed and rate it</b><span>Your review helps other drivers choose well.</span></li></ol>
+ <div class="card"><h2>Own a garage?</h2><p>Join MECH to receive requests from drivers near you.</p><a class="btn alt" href="/portal">Register your workshop</a></div><p class="hint">MECH · Dhaka, Bangladesh</p>`}
 function book(){
  const f=S.f;
  if(!SVC.length)return `<div class="empty">${esc(S.loadErr||"Loading services…")}</div>`;
@@ -113,12 +161,12 @@ function book(){
   <label for="f-name">Your name</label><input id="f-name" data-f="name" value="${esc(f.name)}" autocomplete="name">
   <label for="f-phone">Phone number</label><input id="f-phone" data-f="phone" value="${esc(f.phone)}" inputmode="tel" placeholder="01XXXXXXXXX" autocomplete="tel">
   <label for="f-model">Vehicle model <small>(optional)</small></label><input id="f-model" data-f="model" value="${esc(f.model)}" placeholder="${f.vt==="car"?"Toyota Axio":"Honda CB150"}">
-  ${f.mode!=="in_workshop"?`<label for="f-addr">${f.mode==="sos"?"Where are you now?":"Address"}</label><input id="f-addr" data-f="addr" value="${esc(f.addr)}" placeholder="Road, area, nearby landmark">`:""}
-  <label for="f-ws">${f.mode==="in_workshop"?"Workshop":"Workshop (optional)"}</label><select id="f-ws" data-f="ws"><option value="">${f.mode==="in_workshop"?"Choose a workshop":"Any available workshop"}</option>${ws.map(w=>`<option value="${w.id}" ${f.ws===w.id?"selected":""}>${esc(w.n)} · ${w.a} · rated ${w.r}</option>`).join("")}</select>
+  ${f.mode!=="in_workshop"?`<label for="f-addr">${f.mode==="sos"?"Where are you now?":"Address"}</label><input id="f-addr" data-f="addr" value="${esc(f.addr)}" placeholder="Road, area, nearby landmark"><div class="act" style="margin-top:8px"><button class="btn ghost" data-act="gps">Use my current location</button></div>${f.lat?`<div class="hint">Location pinned. Adding a landmark in the address helps the mechanic find you.</div>`:""}`:""}
+  <label for="f-ws">${f.mode==="in_workshop"?"Workshop":"Workshop (optional)"}</label><select id="f-ws" data-f="ws"><option value="">${f.mode==="in_workshop"?"Choose a workshop":"Any available workshop"}</option>${ws.map(w=>`<option value="${w.id}" ${f.ws===w.id?"selected":""}>${esc(w.n)} · ${esc(w.a)} · rated ${w.r}</option>`).join("")}</select>
   <label for="f-desc">What is wrong? <small>(optional)</small></label><textarea id="f-desc" data-f="desc">${esc(f.desc)}</textarea>
   <div class="err" id="err">${esc(S.err)}</div><div class="act"><button class="btn ghost" data-act="back">Back</button><button class="btn" data-act="next">Review</button></div>`}
  const w=wsn(f.ws);
- return head+`<h1>Check and send</h1><div class="card"><dl><dt>Vehicle</dt><dd>${f.vt==="car"?"Car":"Bike"}${f.model?" · "+esc(f.model):""}</dd><dt>Type</dt><dd><span class="tag ${f.mode==="sos"?"sos":""}">${MODE[f.mode]}</span></dd><dt>Service</dt><dd>${esc(sv(f.svc).n)}</dd>${f.addr?`<dt>Location</dt><dd>${esc(f.addr)}</dd>`:""}<dt>Workshop</dt><dd>${w?esc(w.n):"First available workshop to quote"}</dd><dt>Contact</dt><dd>${esc(f.name)} · ${esc(f.phone)}</dd>${f.desc?`<dt>Problem</dt><dd>${esc(f.desc)}</dd>`:""}</dl></div><div class="act"><button class="btn ghost" data-act="back">Back</button><button class="btn" data-act="send">Send request</button></div>`}
+ return head+`<h1>Check and send</h1><div class="card"><dl><dt>Vehicle</dt><dd>${f.vt==="car"?"Car":"Bike"}${f.model?" · "+esc(f.model):""}</dd><dt>Type</dt><dd><span class="tag ${f.mode==="sos"?"sos":""}">${MODE[f.mode]}</span></dd><dt>Service</dt><dd>${esc(sv(f.svc).n)}</dd>${f.addr||f.lat?`<dt>Location</dt><dd>${esc(f.addr)}${f.lat?(f.addr?" · ":"")+"GPS pinned":""}</dd>`:""}<dt>Workshop</dt><dd>${w?esc(w.n):"First available workshop to quote"}</dd><dt>Contact</dt><dd>${esc(f.name)} · ${esc(f.phone)}</dd>${f.desc?`<dt>Problem</dt><dd>${esc(f.desc)}</dd>`:""}</dl></div><div class="act"><button class="btn ghost" data-act="back">Back</button><button class="btn" data-act="send">Send request</button></div>`}
 
 function track(){
  const form=`<h1>Track a booking</h1><p class="lead">Enter your booking code and the phone number you booked with.</p><label for="t-code">Booking code</label><input id="t-code" data-t="code" value="${esc(S.tq.code)}" placeholder="MB-XXXXXX" autocapitalize="characters"><label for="t-phone">Phone number</label><input id="t-phone" data-t="phone" value="${esc(S.tq.phone)}" inputmode="tel"><div class="err" id="err">${esc(S.err)}</div><div class="act"><button class="btn" data-act="find">Find booking</button></div>`;
@@ -132,7 +180,7 @@ function track(){
  if(b.rev)box+=`<div class="card"><h2>Thanks for your review</h2><p>Your review is saved.</p></div>`;
  const canCancel=["requested","quoted","accepted"].includes(b.status);
  return `<button class="btn ghost" data-act="close">Back</button><h1 style="margin-top:14px">${esc(b.code)}</h1><p class="lead"><span class="tag ${b.status==="cancelled"?"bad":b.status==="completed"?"ok":""}">${STATUS[b.status]}</span></p>
- <div class="card"><dl><dt>Service</dt><dd>${esc(b.svcN)}</dd><dt>Vehicle</dt><dd>${esc(b.veh)}</dd><dt>Type</dt><dd>${MODE[b.mode]}</dd><dt>Workshop</dt><dd>${w?esc(w.n)+" · "+w.a:"Waiting for a workshop"}</dd>${b.price&&b.status!=="requested"?`<dt>Quote</dt><dd>${tk(b.price)}</dd>`:""}</dl></div>${box}
+ <div class="card"><dl><dt>Service</dt><dd>${esc(b.svcN)}</dd><dt>Vehicle</dt><dd>${esc(b.veh)}</dd><dt>Type</dt><dd>${MODE[b.mode]}</dd><dt>Workshop</dt><dd>${w?esc(w.n)+" · "+esc(w.a):"Waiting for a workshop"}</dd>${w&&w.ph?`<dt>Call</dt><dd><a href="tel:${esc(w.ph)}">${esc(w.ph)}</a></dd>`:""}${w&&w.ad?`<dt>Address</dt><dd>${esc(w.ad)}</dd>`:""}${b.price&&b.status!=="requested"?`<dt>Quote</dt><dd>${tk(b.price)}</dd>`:""}</dl></div>${box}
  <div class="card"><h2>Progress</h2><ul class="tl">${b.ev.map(e=>`<li>${STATUS[e[0]]||"Update"}<br><small>${esc(e[1])}</small></li>`).join("")}</ul></div>
  ${canCancel&&b.status!=="quoted"?`<button class="btn ghost" data-act="cancel">Cancel booking</button>`:""}`}
 
@@ -146,17 +194,20 @@ function account(){
  <label for="a-email">Email</label><input id="a-email" type="email" autocomplete="email"><label for="a-pw">Password ${S.auth==="register"?"<small>(8 characters or more)</small>":""}</label><input id="a-pw" type="password" autocomplete="${S.auth==="register"?"new-password":"current-password"}"><div class="err" id="err">${esc(S.err)}</div><div class="act"><button class="btn" data-act="${S.auth}">${S.auth==="login"?"Log in":"Create account"}</button></div>`}
 
 function render(){
- $("#tabs").innerHTML=[["book","Book a repair"],["track","Track"],["account",S.user?"My bookings":"Account"]].map(([k,l])=>`<button role="tab" data-tab="${k}" aria-selected="${S.tab===k}">${l}</button>`).join("");
- $("#view").innerHTML={book,track,account}[S.tab]();
+ $("#tabs").innerHTML=[["home","Home"],["book","Book a repair"],["track","Track"],["account",S.user?"My bookings":"Account"]].map(([k,l])=>`<button role="tab" data-tab="${k}" aria-selected="${S.tab===k}">${l}</button>`).join("");
+ $("#view").innerHTML={home,book,track,account}[S.tab]();
+ const lb=$("#lang");if(lb)lb.textContent=LANG==="bn"?"English":"বাংলা";document.documentElement.lang=LANG;translate();
 }
 const val=id=>($(id)||{}).value||"";
-function fail(m){S.err=m;const e=$("#err");if(e)e.textContent=m;else toast(m)}
+function fail(m){S.err=m;const e=$("#err");if(e)e.textContent=tr(m);else toast(m)}
 document.addEventListener("input",e=>{const f=e.target.dataset;if(f.f)S.f[f.f]=e.target.value;if(f.t)S.tq[f.t]=e.target.value});
 let busy=false;
 function saveUser(u){S.user=u;try{u?localStorage.setItem("mech_user",JSON.stringify(u)):localStorage.removeItem("mech_user")}catch(e){}}
 async function loadMine(){if(!TOKEN.get())return;try{S.mine=(await call("GET","/me/bookings")).bookings.map(adapt)}catch(e){if(/Not allowed/.test(e.message)){TOKEN.set("");saveUser(null)}}render()}
 document.addEventListener("click",async e=>{
  const c=e.target.closest("button");if(!c||busy)return;const d=c.dataset;S.err="";
+ if(d.lang){setLang(LANG==="bn"?"en":"bn");return}
+ if(d.start){S.f.mode=d.start;S.f.svc=null;S.f.ws="";S.step=1;S.done=null;S.tab="book";render();window.scrollTo(0,0);return}
  if(d.tab){S.tab=d.tab;render();if(d.tab==="account")loadMine();return}
  if(d.vt){S.f.vt=d.vt;S.f.svc=null}
  if(d.mode){S.f.mode=d.mode;S.f.svc=null;S.f.ws=""}
@@ -170,11 +221,12 @@ document.addEventListener("click",async e=>{
   switch(d.act){
   case"next":
    if(S.step===2&&!S.f.svc)return fail("Choose a service to continue.");
-   if(S.step===3){const f=S.f;if(!f.name.trim())return fail("Enter your name.");if(!okPhone(f.phone))return fail("Enter a valid Bangladesh mobile number, like 01712345678.");if(f.mode!=="in_workshop"&&!f.addr.trim())return fail("Tell us where the vehicle is.");if(f.mode==="in_workshop"&&!f.ws)return fail("Choose a workshop.")}
+   if(S.step===3){const f=S.f;if(!f.name.trim())return fail("Enter your name.");if(!okPhone(f.phone))return fail("Enter a valid Bangladesh mobile number, like 01712345678.");if(f.mode!=="in_workshop"&&!f.addr.trim()&&!f.lat)return fail("Tell us where the vehicle is.");if(f.mode==="in_workshop"&&!f.ws)return fail("Choose a workshop.")}
    S.step++;break;
   case"back":S.step--;break;
   case"send":S.f.phone=nPhone(S.f.phone);S.done=await api.create(S.f);S.tq={code:S.done,phone:S.f.phone};if(S.user)loadMine();break;
-  case"again":S.done=null;S.step=1;S.f.svc=null;break;
+  case"again":S.done=null;S.step=1;S.f.svc=null;S.f.lat=S.f.lng=null;break;
+  case"gps":await new Promise((res,rej)=>{if(!navigator.geolocation)return rej(Error("Location is not available on this device. Type your address instead."));navigator.geolocation.getCurrentPosition(p=>{S.f.lat=+p.coords.latitude.toFixed(6);S.f.lng=+p.coords.longitude.toFixed(6);res()},()=>rej(Error("Could not get your location. Allow location access or type your address.")),{enableHighAccuracy:true,timeout:15000})});toast("Location saved");break;
   case"find":S.found=await api.find(S.tq.code,S.tq.phone);S.rate=0;break;
   case"close":S.found=null;break;
   case"accept":await api.accept(b);await again("Quote accepted");break;

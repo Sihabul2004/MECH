@@ -8,7 +8,7 @@ payment is bKash/Nagad/cash, confirmed by the workshop or admin; the platform ke
 - `v3_api.py`: Python stdlib HTTP server + psycopg2, JSON API under `/api/v3`, serves `public/`. Also exposes `handle()` for mounting in another server.
 - `schema.sql`: Neon PostgreSQL schema, idempotent, applied on start by `init_db()`.
 - `public/customer.html` (served at `/`) and `public/portal.html` (served at `/portal`: workshops + admin). Plain HTML/CSS/JS, one file each, no build step, all API calls go through the `call()` helper.
-- `tests/test_api.py`: end-to-end tests on real Postgres. `.github/workflows/ci.yml` runs them plus a JS syntax check.
+- `tests/test_api.py`: end-to-end tests on real Postgres. `tests/pages/`: node tests that drive both pages against a fake API (`node tests/pages/test_customer.js`). `.github/workflows/ci.yml` runs them plus a JS syntax check.
 - `render.yaml`: Render Blueprint. Deploys automatically after CI passes on `main`.
 
 ## Commands
@@ -23,6 +23,6 @@ payment is bKash/Nagad/cash, confirmed by the workshop or admin; the platform ke
 - Do not add paid services or heavy dependencies without being asked.
 
 ## Status
-Done: schema, API, customer app, staff portal (workshop + admin), CI, Render blueprint.
+Done: schema, API, customer app (home page, 4-step booking, GPS pin, tracking, pay, review, accounts, Bangla/English toggle), staff portal (workshop + admin, map link for pinned SOS), CI, Render blueprint.
 Next, in order: (1) fix anything the first real run on Neon shows; (2) redesign the UI (owner will say what to change; palette now charcoal #23272d, steel #3f6b8f, orange #c4541f, Archivo + Public Sans);
-(3) Bangla language toggle; (4) map pin / GPS for SOS; (5) SMS or push notifications; (6) admin: refunds, workshop commission reports.
+(3) Bangla for the staff portal and a native-speaker review of `BN` strings in customer.html; (4) SMS or push notifications; (5) admin: refunds, workshop commission reports.

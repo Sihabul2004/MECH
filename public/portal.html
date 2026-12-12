@@ -54,6 +54,7 @@ th{font:700 13px Archivo,sans-serif;color:var(--mute)}tr:last-child td{border-bo
 .form label.chk{display:flex;gap:8px;align-items:center;font-weight:400;margin:6px 0}.form .chk input{width:auto}
 .err{color:var(--bad);font-size:14px;min-height:20px;margin-top:8px}.banner{background:var(--sf);border:1px solid var(--or);border-left:5px solid var(--or);border-radius:6px;padding:12px 16px;margin-bottom:16px}
 .lead{color:var(--mute);margin:6px 0 16px}.top .btn{padding:8px 14px}
+a{color:var(--steel)}
 </style>
 </head>
 <body>
@@ -79,7 +80,7 @@ async function call(method,path,body){
 const MODE={sos:"SOS",in_home:"In-Home",in_workshop:"In-Workshop"};
 const STATUS={requested:"New",quoted:"Quote sent",accepted:"Accepted",in_progress:"In progress",completed:"Completed",cancelled:"Cancelled"};
 const ago=t=>{const m=Math.max(0,Math.round((Date.now()-new Date(t))/6e4));return m<1?"Just now":m<60?m+" min ago":m<1440?Math.round(m/60)+" hr ago":Math.round(m/1440)+" days ago"};
-const adaptB=x=>({id:x.id,code:x.code,name:x.guest_name,phone:x.guest_phone,veh:(x.vehicle_type==="car"?"Car":"Bike")+(x.vehicle_model?" · "+x.vehicle_model:""),mode:x.mode,svcN:x.service_name||"Repair",addr:x.address,desc:x.description,status:x.status,ws:x.workshop_id,wsName:x.workshop_name,price:x.quoted_price==null?null:+x.quoted_price,ago:ago(x.created_at)});
+const adaptB=x=>({id:x.id,code:x.code,name:x.guest_name,phone:x.guest_phone,veh:(x.vehicle_type==="car"?"Car":"Bike")+(x.vehicle_model?" · "+x.vehicle_model:""),mode:x.mode,svcN:x.service_name||"Repair",addr:x.address,desc:x.description,status:x.status,ws:x.workshop_id,wsName:x.workshop_name,price:x.quoted_price==null?null:+x.quoted_price,ago:ago(x.created_at),lat:x.lat,lng:x.lng});
 /* ---- state ---- */
 const S={token:LS.get("mech_ptoken"),role:LS.get("mech_prole"),name:LS.get("mech_pname"),tab:"",auth:"login",otp:null,svcs:[],ws:null,bk:[],pay:[],admin:{ov:null,workshops:[]},err:"",loading:false};
 const $=s=>document.querySelector(s);
@@ -111,7 +112,7 @@ function job(b){
  else if(b.status==="accepted")act=`<button class="btn alt" data-act="start" data-id="${b.id}">Start job</button>`;
  else if(b.status==="in_progress")act=`<button class="btn" data-act="done" data-id="${b.id}">Mark completed</button>`;
  return `<article class="job ${b.mode==="sos"?"sos":""}"><div class="row"><h3>${esc(b.svcN)} · ${esc(b.veh)}</h3><span class="tag ${b.mode==="sos"?"sos":""}">${MODE[b.mode]}</span></div>
- <div class="meta">${esc(b.code)} · ${esc(b.ago)}${b.addr?" · "+esc(b.addr):""} · ${STATUS[b.status]}${b.price&&b.status!=="requested"?" · "+tk(b.price):""}</div>
+ <div class="meta">${esc(b.code)} · ${esc(b.ago)}${b.addr?" · "+esc(b.addr):""}${b.lat?` · <a href="https://www.google.com/maps?q=${b.lat},${b.lng}" target="_blank" rel="noopener">Open map</a>`:""} · ${STATUS[b.status]}${b.price&&b.status!=="requested"?" · "+tk(b.price):""}</div>
  <div>${esc(b.desc)}</div><div class="meta" style="margin:8px 0 0">${esc(b.name)} · ${showPhone?esc(b.phone):"Phone shown after the customer accepts your quote"}</div>
  ${act?`<div class="act">${act}</div>`:""}</article>`}
 function payRows(list,showWs){return list.length?`<div class="tw"><table><thead><tr><th>Booking</th><th>Method</th><th>Trx ID</th><th>Amount</th><th>Fee</th><th>Status</th><th></th></tr></thead><tbody>`+list.map(p=>`<tr><td>${esc(p.code)}</td><td>${p.method==="bkash"?"bKash":p.method==="nagad"?"Nagad":"Cash"}</td><td>${esc(p.trx_id||"–")}</td><td>${tk(p.amount)}</td><td>${p.status==="confirmed"?tk(p.platform_fee):"–"}</td><td><span class="tag ${p.status==="confirmed"?"ok":p.status==="rejected"?"bad":""}">${p.status==="pending"?"Needs confirmation":p.status==="confirmed"?"Confirmed":"Rejected"}</span></td><td>${p.status==="pending"?`<button class="btn alt" data-act="payok" data-id="${p.id}">Confirm</button> <button class="btn ghost" data-act="payno" data-id="${p.id}">Reject</button>`:""}</td></tr>`).join("")+`</tbody></table></div>`:`<div class="empty">No payments yet. They appear here after a customer accepts a quote and pays.</div>`}

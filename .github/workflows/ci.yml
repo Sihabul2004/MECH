@@ -24,6 +24,10 @@ jobs:
       - run: pip install -r requirements.txt
       - name: API tests (real Postgres)
         run: python -m unittest discover -s tests -v
+      - name: Page behaviour tests (fake API)
+        run: |
+          node tests/pages/test_customer.js
+          node tests/pages/test_portal.js
       - name: Page scripts parse
         run: |
           for f in public/*.html; do
