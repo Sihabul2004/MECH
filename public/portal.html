@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>MECH staff portal</title>
+<meta name="claude:search" content="Working demo of the MECH car and bike repair marketplace for Dhaka. A workshop portal to quote requests, run jobs and confirm payments, and an admin console to approve workshops and watch bookings and fees. Uses sample data. Charcoal, steel blue and burnt orange.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;700;800&family=Public+Sans:wght@400;500;600&display=swap">
+<style>
+:root{--bg:#f5f5f2;--sf:#fff;--ink:#23272d;--mute:#69717b;--line:#dcdcd6;--steel:#3f6b8f;--or:#c4541f;--ok:#2f7d4f;--bad:#b3322d;--sel:#23272d;--seltx:#fff;
+color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#1b1e23;--sf:#252a31;--ink:#eceae4;--mute:#9aa2ac;--line:#38404a;--steel:#7fa8c9;--or:#ee8a58;--ok:#6cc08c;--bad:#ef7a74;--sel:#eceae4;--seltx:#1b1e23;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#1b1e23;--sf:#252a31;--ink:#eceae4;--mute:#9aa2ac;--line:#38404a;--steel:#7fa8c9;--or:#ee8a58;--ok:#6cc08c;--bad:#ef7a74;--sel:#eceae4;--seltx:#1b1e23;color-scheme:dark}
+*{box-sizing:border-box}html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 15px/1.5 "Public Sans",system-ui,sans-serif}
+h1,h2,h3,.disp{font-family:Archivo,"Arial Narrow",system-ui,sans-serif;letter-spacing:-.01em;margin:0}
+.wrap{max-width:980px;margin:0 auto;padding:0 16px 48px}
+.top{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;padding:16px 0}
+.brand{display:flex;align-items:center;gap:10px;font:800 22px Archivo,sans-serif}
+.brand svg{width:30px;height:30px}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:var(--sf)}
+.seg button{border:0;background:none;color:var(--ink);padding:8px 16px;font:600 14px "Public Sans",sans-serif;cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--sel);color:var(--seltx)}
+.who{color:var(--mute);font-size:13px;width:100%}
+.tabs{display:flex;gap:4px;border-bottom:2px solid var(--line);margin-bottom:20px;overflow-x:auto}
+.tabs button{border:0;background:none;color:var(--mute);padding:10px 14px;font:700 15px Archivo,sans-serif;cursor:pointer;border-bottom:3px solid transparent;margin-bottom:-2px;white-space:nowrap}
+.tabs button[aria-selected=true]{color:var(--ink);border-bottom-color:var(--or)}
+.n{display:inline-block;min-width:20px;padding:0 6px;margin-left:6px;border-radius:10px;background:var(--or);color:#fff;font-size:12px;text-align:center}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--steel);outline-offset:2px}
+.job{background:var(--sf);border:1px solid var(--line);border-left:5px solid var(--steel);border-radius:6px;padding:14px 16px;margin-bottom:12px}
+.job.sos{border-left-color:var(--or)}
+.job h3{font-size:17px}.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;justify-content:space-between}
+.meta{color:var(--mute);font-size:13px;margin:4px 0 8px}
+.tag{display:inline-block;padding:1px 8px;border-radius:4px;font-size:12px;font-weight:600;background:var(--bg);border:1px solid var(--line);color:var(--ink)}
+.tag.sos{background:var(--or);border-color:var(--or);color:#fff}
+.tag.ok{color:var(--ok);border-color:var(--ok)}.tag.bad{color:var(--bad);border-color:var(--bad)}
+.act{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px}
+input,select{font:inherit;padding:8px 10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);width:110px}
+.btn{border:0;border-radius:6px;padding:9px 16px;font:700 14px Archivo,sans-serif;background:var(--or);color:#fff;cursor:pointer}
+.btn.alt{background:var(--steel)}.btn.ghost{background:none;border:1px solid var(--line);color:var(--ink)}.btn.bad{background:var(--bad)}
+.demo{font-size:12px;color:var(--mute)}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:20px}
+.stat{background:var(--sf);border:1px solid var(--line);border-radius:6px;padding:14px}
+.stat b{display:block;font:800 28px Archivo,sans-serif}.stat span{color:var(--mute);font-size:13px}
+.tw{overflow-x:auto;background:var(--sf);border:1px solid var(--line);border-radius:6px}
+table{border-collapse:collapse;width:100%;min-width:640px}th,td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--line);font-size:14px;vertical-align:middle}
+th{font:700 13px Archivo,sans-serif;color:var(--mute)}tr:last-child td{border-bottom:0}
+.empty{padding:36px 16px;text-align:center;color:var(--mute);border:1px dashed var(--line);border-radius:6px}
+#toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(20px + env(safe-area-inset-bottom,0px));background:var(--sel);color:var(--seltx);padding:10px 18px;border-radius:8px;font-weight:600;opacity:0;pointer-events:none;transition:opacity .2s}
+#toast.on{opacity:1}
+@media(prefers-reduced-motion:reduce){#toast{transition:none}}
+
+.form{max-width:480px}.form input,.form select{width:100%}.form label{display:block;font-weight:600;font-size:14px;margin:12px 0 4px}
+.form label.chk{display:flex;gap:8px;align-items:center;font-weight:400;margin:6px 0}.form .chk input{width:auto}
+.err{color:var(--bad);font-size:14px;min-height:20px;margin-top:8px}.banner{background:var(--sf);border:1px solid var(--or);border-left:5px solid var(--or);border-radius:6px;padding:12px 16px;margin-bottom:16px}
+.lead{color:var(--mute);margin:6px 0 16px}.top .btn{padding:8px 14px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <div class="brand"><svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="9" fill="none" stroke="#3f6b8f" stroke-width="5" stroke-dasharray="4.4 3.4"/><circle cx="16" cy="16" r="6" fill="none" stroke="currentColor" stroke-width="3"/><path d="M20 20l8 8" stroke="#c4541f" stroke-width="4" stroke-linecap="round"/></svg>MECH staff</div>
+    <div id="hdr"></div>
+    <div class="who" id="who"></div>
+  </header>
+  <nav class="tabs" id="tabs" role="tablist"></nav>
+  <main id="view"></main>
+</div>
+<div id="toast" role="status" aria-live="polite"></div>
+<script>
+/* ---- API client: same server, /api/v3 ---- */
+const BASE="/api/v3";
+const LS={get(k){try{return localStorage.getItem(k)||""}catch(e){return""}},set(k,v){try{v?localStorage.setItem(k,v):localStorage.removeItem(k)}catch(e){}}};
+async function call(method,path,body){
+ let r;try{r=await fetch(BASE+path,{method,headers:{"Content-Type":"application/json",...(LS.get("mech_ptoken")?{Authorization:"Bearer "+LS.get("mech_ptoken")}:{})},body:body?JSON.stringify(body):undefined})}catch(e){throw Error("Cannot reach the server. Check your connection and try again.")}
+ const d=await r.json().catch(()=>({}));
+ if(r.status===401&&LS.get("mech_ptoken")){signOut();throw Error("Your session expired. Log in again.")}
+ if(!r.ok)throw Error(d.error||"Something went wrong. Try again.");return d}
+const MODE={sos:"SOS",in_home:"In-Home",in_workshop:"In-Workshop"};
+const STATUS={requested:"New",quoted:"Quote sent",accepted:"Accepted",in_progress:"In progress",completed:"Completed",cancelled:"Cancelled"};
+const ago=t=>{const m=Math.max(0,Math.round((Date.now()-new Date(t))/6e4));return m<1?"Just now":m<60?m+" min ago":m<1440?Math.round(m/60)+" hr ago":Math.round(m/1440)+" days ago"};
+const adaptB=x=>({id:x.id,code:x.code,name:x.guest_name,phone:x.guest_phone,veh:(x.vehicle_type==="car"?"Car":"Bike")+(x.vehicle_model?" · "+x.vehicle_model:""),mode:x.mode,svcN:x.service_name||"Repair",addr:x.address,desc:x.description,status:x.status,ws:x.workshop_id,wsName:x.workshop_name,price:x.quoted_price==null?null:+x.quoted_price,ago:ago(x.created_at)});
+/* ---- state ---- */
+const S={token:LS.get("mech_ptoken"),role:LS.get("mech_prole"),name:LS.get("mech_pname"),tab:"",auth:"login",otp:null,svcs:[],ws:null,bk:[],pay:[],admin:{ov:null,workshops:[]},err:"",loading:false};
+const $=s=>document.querySelector(s);
+const esc=t=>String(t??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const tk=n=>"৳ "+Number(n).toLocaleString("en-IN");
+const val=id=>($(id)||{}).value||"";
+function toast(m){const t=$("#toast");t.textContent=m;t.classList.add("on");clearTimeout(toast.h);toast.h=setTimeout(()=>t.classList.remove("on"),2400)}
+function fail(m){S.err=m;const e=$("#err");if(e)e.textContent=m;else toast(m)}
+function signOut(){["mech_ptoken","mech_prole","mech_pname"].forEach(k=>LS.set(k,""));S.token=S.role=S.name="";S.ws=null;S.bk=[];S.pay=[];S.tab="";render()}
+function setSession(r){S.token=r.token;S.role=r.role;S.name=r.name||"";LS.set("mech_ptoken",r.token);LS.set("mech_prole",r.role);LS.set("mech_pname",S.name);S.tab=""}
+/* ---- data ---- */
+async function refresh(){
+ if(!S.token)return;
+ try{
+  if(S.role==="workshop"){const[b,p]=await Promise.all([call("GET","/workshop/bookings"),call("GET","/workshop/payments")]);S.ws=b.workshop;S.bk=b.bookings.map(adaptB);S.pay=p.payments}
+  else if(S.role==="admin"){const[o,w,b,p]=await Promise.all([call("GET","/admin/overview"),call("GET","/admin/workshops"),call("GET","/admin/bookings"),call("GET","/admin/payments")]);S.admin={ov:o,workshops:w.workshops};S.bk=b.bookings.map(adaptB);S.pay=p.payments}
+  else{signOut();return}
+ }catch(e){if(S.token)toast(e.message)}
+ S.loading=false;render()}
+/* ---- views ---- */
+const mineB=()=>S.bk.filter(b=>S.ws&&b.ws===S.ws.id);
+const openB=()=>S.bk.filter(b=>!b.ws&&b.status==="requested");
+const TABS={workshop:()=>[["requests","Requests",openB().length+mineB().filter(b=>b.status==="quoted").length],["jobs","Jobs",mineB().filter(b=>["accepted","in_progress"].includes(b.status)).length],["payments","Payments",S.pay.filter(p=>p.status==="pending").length]],
+ admin:()=>[["overview","Overview",0],["workshops","Workshops",S.admin.workshops.filter(w=>w.status==="pending").length],["bookings","Bookings",0],["payments","Payments",S.pay.filter(p=>p.status==="pending").length]]};
+function job(b){
+ const showPhone=!!b.phone;let act="";
+ if(b.status==="requested")act=`<input type="number" min="1" placeholder="Price ৳" id="pr-${b.id}" aria-label="Price in taka"><input type="number" min="5" placeholder="ETA min" id="eta-${b.id}" aria-label="Arrival time in minutes"><button class="btn" data-act="quote" data-id="${b.id}">Send quote</button>`;
+ else if(b.status==="quoted")act=`<span class="tag">Waiting for customer · ${tk(b.price)}</span>`;
+ else if(b.status==="accepted")act=`<button class="btn alt" data-act="start" data-id="${b.id}">Start job</button>`;
+ else if(b.status==="in_progress")act=`<button class="btn" data-act="done" data-id="${b.id}">Mark completed</button>`;
+ return `<article class="job ${b.mode==="sos"?"sos":""}"><div class="row"><h3>${esc(b.svcN)} · ${esc(b.veh)}</h3><span class="tag ${b.mode==="sos"?"sos":""}">${MODE[b.mode]}</span></div>
+ <div class="meta">${esc(b.code)} · ${esc(b.ago)}${b.addr?" · "+esc(b.addr):""} · ${STATUS[b.status]}${b.price&&b.status!=="requested"?" · "+tk(b.price):""}</div>
+ <div>${esc(b.desc)}</div><div class="meta" style="margin:8px 0 0">${esc(b.name)} · ${showPhone?esc(b.phone):"Phone shown after the customer accepts your quote"}</div>
+ ${act?`<div class="act">${act}</div>`:""}</article>`}
+function payRows(list,showWs){return list.length?`<div class="tw"><table><thead><tr><th>Booking</th><th>Method</th><th>Trx ID</th><th>Amount</th><th>Fee</th><th>Status</th><th></th></tr></thead><tbody>`+list.map(p=>`<tr><td>${esc(p.code)}</td><td>${p.method==="bkash"?"bKash":p.method==="nagad"?"Nagad":"Cash"}</td><td>${esc(p.trx_id||"–")}</td><td>${tk(p.amount)}</td><td>${p.status==="confirmed"?tk(p.platform_fee):"–"}</td><td><span class="tag ${p.status==="confirmed"?"ok":p.status==="rejected"?"bad":""}">${p.status==="pending"?"Needs confirmation":p.status==="confirmed"?"Confirmed":"Rejected"}</span></td><td>${p.status==="pending"?`<button class="btn alt" data-act="payok" data-id="${p.id}">Confirm</button> <button class="btn ghost" data-act="payno" data-id="${p.id}">Reject</button>`:""}</td></tr>`).join("")+`</tbody></table></div>`:`<div class="empty">No payments yet. They appear here after a customer accepts a quote and pays.</div>`}
+function authView(){
+ const seg=`<div class="seg" role="group" aria-label="Account"><button data-auth="login" aria-pressed="${S.auth==="login"}">Log in</button><button data-auth="register" aria-pressed="${S.auth==="register"}">Register a workshop</button></div>`;
+ if(S.otp)return `<div class="form"><h2>Check your email</h2><p class="lead">We sent a 6-digit code to ${esc(S.otp.email)}. It expires in 10 minutes.</p><label for="a-code">Code</label><input id="a-code" inputmode="numeric" maxlength="6" autocomplete="one-time-code"><div class="err" id="err">${esc(S.err)}</div><div class="act"><button class="btn" data-act="verify">Verify</button></div></div>`;
+ if(S.auth==="login")return `<div class="form">${seg}<p class="lead">For workshops and admins. Customers use the main MECH app.</p><label for="a-email">Email</label><input id="a-email" type="email" autocomplete="email"><label for="a-pw">Password</label><input id="a-pw" type="password" autocomplete="current-password"><div class="err" id="err">${esc(S.err)}</div><div class="act"><button class="btn" data-act="login">Log in</button></div></div>`;
+ return `<div class="form">${seg}<p class="lead">An admin reviews every new workshop before it can send quotes.</p>
+ <label for="a-name">Your name</label><input id="a-name" autocomplete="name"><label for="a-phone">Phone number</label><input id="a-phone" inputmode="tel" placeholder="01XXXXXXXXX"><label for="a-email">Email</label><input id="a-email" type="email" autocomplete="email"><label for="a-pw">Password <small>(8 characters or more)</small></label><input id="a-pw" type="password" autocomplete="new-password">
+ <label for="w-name">Workshop name</label><input id="w-name"><label for="w-area">Area</label><input id="w-area" placeholder="Mirpur, Dhanmondi, Uttara..."><label for="w-addr">Workshop address</label><input id="w-addr" autocomplete="street-address">
+ <label>What you offer</label>${Object.entries(MODE).map(([k,l])=>`<label class="chk"><input type="checkbox" name="mode" value="${k}" ${k==="in_workshop"?"checked":""}>${l==="SOS"?"SOS roadside":l}</label>`).join("")}
+ <label>Services</label>${S.svcs.map(x=>`<label class="chk"><input type="checkbox" name="svc" value="${x.id}">${esc(x.name)}</label>`).join("")||`<span class="lead">Loading…</span>`}
+ <div class="err" id="err">${esc(S.err)}</div><div class="act"><button class="btn" data-act="register">Send for approval</button></div></div>`}
+function view(){
+ if(S.role==="workshop"){
+  if(!S.ws)return `<div class="empty">Loading…</div>`;
+  const banner=S.ws.status!=="approved"?`<div class="banner"><b>${S.ws.status==="pending"?"Waiting for admin approval.":"Your workshop is suspended."}</b> You can look around, but you can’t send quotes until an admin approves ${esc(S.ws.name)}.</div>`:"";
+  if(S.tab==="requests"){const l=[...openB(),...mineB().filter(b=>b.status==="quoted")];return banner+(l.length?l.map(job).join(""):`<div class="empty">No open requests right now. New requests that match what you offer appear here.</div>`)}
+  if(S.tab==="jobs"){const l=mineB().filter(b=>["accepted","in_progress","completed"].includes(b.status));return banner+(l.length?l.map(job).join(""):`<div class="empty">No jobs yet. Accepted quotes become jobs here.</div>`)}
+  return payRows(S.pay)}
+ const o=S.admin.ov;if(!o)return `<div class="empty">Loading…</div>`;
+ if(S.tab==="overview"){const c=k=>o.bookings[k]||0,total=Object.values(o.bookings).reduce((a,b)=>a+b,0);
+  return `<div class="stats"><div class="stat"><b>${total}</b><span>Total bookings</span></div><div class="stat"><b>${c("requested")}</b><span>Waiting for a quote</span></div><div class="stat"><b>${c("accepted")+c("in_progress")}</b><span>Jobs running</span></div><div class="stat"><b>${tk(o.gmv)}</b><span>Paid through MECH</span></div><div class="stat"><b>${tk(o.fees)}</b><span>Platform fees</span></div><div class="stat"><b>${o.workshops.pending||0}</b><span>Workshops to approve</span></div></div>`}
+ if(S.tab==="workshops")return S.admin.workshops.length?`<div class="tw"><table><thead><tr><th>Workshop</th><th>Area</th><th>Owner</th><th>Offers</th><th>Status</th><th></th></tr></thead><tbody>`+S.admin.workshops.map(w=>`<tr><td><b>${esc(w.name)}</b></td><td>${esc(w.area)}</td><td>${esc(w.owner_name)}<br><span class="meta">${esc(w.phone||w.email)}</span></td><td>${w.modes.map(x=>MODE[x]).join(", ")}</td><td><span class="tag ${w.status==="approved"?"ok":w.status==="suspended"?"bad":""}">${w.status==="pending"?"Awaiting approval":w.status==="approved"?"Approved":"Suspended"}</span></td><td>${w.status!=="approved"?`<button class="btn alt" data-act="wapprove" data-id="${w.id}">Approve</button>`:`<button class="btn ghost" data-act="wsuspend" data-id="${w.id}">Suspend</button>`}</td></tr>`).join("")+`</tbody></table></div>`:`<div class="empty">No workshops have registered yet.</div>`;
+ if(S.tab==="bookings")return S.bk.length?`<div class="tw"><table><thead><tr><th>Code</th><th>Service</th><th>Type</th><th>Customer</th><th>Workshop</th><th>Quote</th><th>Status</th></tr></thead><tbody>`+S.bk.map(b=>`<tr><td>${esc(b.code)}</td><td>${esc(b.svcN)}<br><span class="meta">${esc(b.veh)}</span></td><td>${MODE[b.mode]}</td><td>${esc(b.name)}</td><td>${esc(b.wsName||"Open")}</td><td>${b.price&&b.status!=="requested"?tk(b.price):"–"}</td><td>${STATUS[b.status]}</td></tr>`).join("")+`</tbody></table></div>`:`<div class="empty">No bookings yet.</div>`;
+ return payRows(S.pay)}
+function render(){
+ $("#hdr").innerHTML=S.token?`<button class="btn ghost" data-act="refresh">Refresh</button> <button class="btn ghost" data-act="logout">Log out</button>`:"";
+ if(!S.token){$("#who").textContent="";$("#tabs").innerHTML="";$("#view").innerHTML=authView();return}
+ $("#who").textContent=S.role==="admin"?"Signed in as admin":(S.ws?`${S.ws.name} · ${S.ws.area} · rated ${S.ws.rating} (${S.ws.rating_count} reviews)`:S.name);
+ const t=TABS[S.role]();if(!t.some(x=>x[0]===S.tab))S.tab=t[0][0];
+ $("#tabs").innerHTML=t.map(([k,l,n])=>`<button role="tab" data-tab="${k}" aria-selected="${k===S.tab}">${l}${n?`<span class="n">${n}</span>`:""}</button>`).join("");
+ $("#view").innerHTML=view()}
+/* ---- actions ---- */
+let busy=false;
+const okPhone=p=>/^(\+?88)?01[3-9]\d{8}$/.test(p.replace(/[\s-]/g,""));
+const checked=n=>[...document.querySelectorAll(`input[name=${n}]:checked`)].map(x=>x.value);
+document.addEventListener("click",async e=>{
+ const c=e.target.closest("button");if(!c||busy)return;const d=c.dataset;S.err="";
+ if(d.tab){S.tab=d.tab;return render()}
+ if(d.auth){S.auth=d.auth;if(d.auth==="register"&&!S.svcs.length)loadSvcs();return render()}
+ if(!d.act)return;const id=d.id;busy=true;
+ try{switch(d.act){
+  case"login":{const r=await call("POST","/auth/login",{email:val("#a-email").trim(),password:val("#a-pw")});if(r.role==="customer"){return fail("This portal is for workshops and admins. Customers use the main MECH app.")}setSession(r);S.loading=true;await refresh();return}
+  case"register":{const f={name:val("#a-name").trim(),phone:val("#a-phone").trim(),email:val("#a-email").trim().toLowerCase(),pw:val("#a-pw"),wn:val("#w-name").trim(),area:val("#w-area").trim(),addr:val("#w-addr").trim(),modes:checked("mode"),sv:checked("svc").map(Number)};
+   if(!f.name||!f.wn||!f.area||!f.addr)return fail("Fill in your name and the workshop name, area and address.");if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(f.email))return fail("Enter a valid email.");if(!okPhone(f.phone))return fail("Enter a valid Bangladesh mobile number.");if(f.pw.length<8)return fail("Password needs 8 characters or more.");if(!f.modes.length)return fail("Pick at least one way you work.");
+   await call("POST","/auth/register",{role:"workshop",name:f.name,phone:f.phone,email:f.email,password:f.pw,workshop_name:f.wn,area:f.area,address:f.addr,modes:f.modes,service_ids:f.sv});S.otp={email:f.email};break}
+  case"verify":{const r=await call("POST","/auth/verify-otp",{email:S.otp.email,code:val("#a-code").trim()});S.otp=null;setSession(r);await refresh();toast("Workshop registered. An admin will approve it soon.");return}
+  case"logout":signOut();return;
+  case"refresh":await refresh();toast("Updated");return;
+  case"quote":{const p=+val("#pr-"+id),eta=+val("#eta-"+id);if(!(p>0))return toast("Enter a price in taka");await call("POST",`/workshop/bookings/${id}/quote`,{price:p,eta_minutes:eta||null});toast("Quote sent to customer");break}
+  case"start":await call("POST",`/workshop/bookings/${id}/status`,{status:"in_progress"});toast("Job started");break;
+  case"done":await call("POST",`/workshop/bookings/${id}/status`,{status:"completed"});toast("Job marked completed");break;
+  case"payok":case"payno":await call("POST",`/${S.role}/payments/${id}/confirm`,{reject:d.act==="payno"});toast(d.act==="payok"?"Payment confirmed":"Payment rejected");break;
+  case"wapprove":case"wsuspend":await call("POST",`/admin/workshops/${id}/status`,{status:d.act==="wapprove"?"approved":"suspended"});toast(d.act==="wapprove"?"Workshop approved":"Workshop suspended");break}
+  await refresh()}
+ catch(x){fail(x.message);return}finally{busy=false}
+ render()});
+async function loadSvcs(){try{S.svcs=(await call("GET","/services")).services;if(!S.token&&S.auth==="register"&&!S.otp)render()}catch(e){}}
+loadSvcs();render();if(S.token)refresh();
+setInterval(()=>{const a=document.activeElement;if(S.token&&!(a&&a.tagName==="INPUT"))refresh()},30000);
+</script>
+</body>
+</html>

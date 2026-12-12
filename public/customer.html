@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>MECH: Book a car or bike repair</title>
+<meta name="claude:search" content="Customer side of the MECH car and bike repair marketplace for Dhaka. Book roadside SOS, home service or a workshop visit in four steps, track a booking with a code and phone number, accept a quote, pay by bKash, Nagad or cash, and leave a review. Uses sample data. Charcoal, steel blue and burnt orange.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;700;800&family=Public+Sans:wght@400;500;600&display=swap">
+<style>
+:root{--bg:#f5f5f2;--sf:#fff;--ink:#23272d;--mute:#69717b;--line:#dcdcd6;--steel:#3f6b8f;--or:#c4541f;--ok:#2f7d4f;--bad:#b3322d;--sel:#23272d;--seltx:#fff;
+color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#1b1e23;--sf:#252a31;--ink:#eceae4;--mute:#9aa2ac;--line:#38404a;--steel:#7fa8c9;--or:#ee8a58;--ok:#6cc08c;--bad:#ef7a74;--sel:#eceae4;--seltx:#1b1e23;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#1b1e23;--sf:#252a31;--ink:#eceae4;--mute:#9aa2ac;--line:#38404a;--steel:#7fa8c9;--or:#ee8a58;--ok:#6cc08c;--bad:#ef7a74;--sel:#eceae4;--seltx:#1b1e23;color-scheme:dark}
+*{box-sizing:border-box}html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 16px/1.5 "Public Sans",system-ui,sans-serif}
+h1,h2,h3,.disp{font-family:Archivo,"Arial Narrow",system-ui,sans-serif;letter-spacing:-.01em;margin:0}
+h1{font-size:30px;line-height:1.15}h2{font-size:20px;margin-bottom:10px}
+.wrap{max-width:640px;margin:0 auto;padding:0 16px 56px}
+.top{display:flex;align-items:center;justify-content:space-between;padding:16px 0}
+.brand{display:flex;align-items:center;gap:10px;font:800 22px Archivo,sans-serif}.brand svg{width:30px;height:30px}
+.tabs{display:flex;gap:4px;border-bottom:2px solid var(--line);margin-bottom:22px}
+.tabs button{border:0;background:none;color:var(--mute);padding:10px 14px;font:700 15px Archivo,sans-serif;cursor:pointer;border-bottom:3px solid transparent;margin-bottom:-2px}
+.tabs button[aria-selected=true]{color:var(--ink);border-bottom-color:var(--or)}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid var(--steel);outline-offset:2px}
+.lead{color:var(--mute);margin:6px 0 18px}
+.prog{font-size:14px;color:var(--mute);margin-bottom:10px}
+.opts{display:grid;gap:10px;margin:8px 0 18px}.opts.two{grid-template-columns:1fr 1fr}
+.opt{text-align:left;background:var(--sf);border:2px solid var(--line);border-radius:8px;padding:12px 14px;color:var(--ink);font:inherit;cursor:pointer}
+.opt b{display:block;font:700 16px Archivo,sans-serif}.opt span{color:var(--mute);font-size:14px}
+.opt[aria-pressed=true]{border-color:var(--or)}
+.opt.sos[aria-pressed=true]{background:var(--or);color:#fff}.opt.sos[aria-pressed=true] span{color:#fff}
+label{display:block;font-weight:600;font-size:14px;margin:12px 0 4px}
+input,select,textarea{width:100%;font:inherit;padding:10px 12px;border:1px solid var(--line);border-radius:6px;background:var(--sf);color:var(--ink)}
+textarea{min-height:80px;resize:vertical}
+.err{color:var(--bad);font-size:14px;min-height:20px;margin-top:8px}
+.btn{border:0;border-radius:6px;padding:11px 20px;font:700 15px Archivo,sans-serif;background:var(--or);color:#fff;cursor:pointer}
+.btn.alt{background:var(--steel)}.btn.ghost{background:none;border:1px solid var(--line);color:var(--ink)}.btn.bad{background:var(--bad)}
+.act{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}
+.card{background:var(--sf);border:1px solid var(--line);border-radius:8px;padding:16px;margin-bottom:14px}
+.card dl{margin:0;display:grid;grid-template-columns:110px 1fr;gap:6px 10px;font-size:15px}.card dt{color:var(--mute)}.card dd{margin:0}
+.code{font:800 34px Archivo,sans-serif;color:var(--or);letter-spacing:.02em}
+.tag{display:inline-block;padding:1px 8px;border-radius:4px;font-size:13px;font-weight:600;border:1px solid var(--line)}
+.tag.ok{color:var(--ok);border-color:var(--ok)}.tag.bad{color:var(--bad);border-color:var(--bad)}.tag.sos{background:var(--or);border-color:var(--or);color:#fff}
+.tl{list-style:none;margin:0;padding:0 0 0 18px;border-left:3px solid var(--line)}
+.tl li{position:relative;padding:0 0 12px 12px;font-size:14px}.tl li::before{content:"";position:absolute;left:-26px;top:5px;width:11px;height:11px;border-radius:50%;background:var(--steel)}
+.tl li:last-child::before{background:var(--or)}.tl small{color:var(--mute)}
+.stars{display:flex;gap:6px;margin:6px 0}.stars button{width:44px;height:44px;border:1px solid var(--line);border-radius:6px;background:var(--sf);color:var(--ink);font:700 16px Archivo,sans-serif;cursor:pointer}
+.stars button[aria-pressed=true]{background:var(--or);border-color:var(--or);color:#fff}
+.hint{font-size:13px;color:var(--mute);margin-top:10px}
+.empty{padding:30px 16px;text-align:center;color:var(--mute);border:1px dashed var(--line);border-radius:8px}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden;margin-bottom:12px}.seg button{border:0;background:var(--sf);color:var(--ink);padding:8px 16px;font:600 14px "Public Sans",sans-serif;cursor:pointer}.seg button[aria-pressed=true]{background:var(--sel);color:var(--seltx)}
+#toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(20px + env(safe-area-inset-bottom,0px));background:var(--sel);color:var(--seltx);padding:10px 18px;border-radius:8px;font-weight:600;opacity:0;pointer-events:none;transition:opacity .2s}#toast.on{opacity:1}
+@media(prefers-reduced-motion:reduce){#toast{transition:none}}
+@media(max-width:420px){.opts.two{grid-template-columns:1fr}.card dl{grid-template-columns:90px 1fr}}
+</style>
+</head>
+<body>
+<div class="wrap">
+ <header class="top"><div class="brand"><svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="9" fill="none" stroke="#3f6b8f" stroke-width="5" stroke-dasharray="4.4 3.4"/><circle cx="16" cy="16" r="6" fill="none" stroke="currentColor" stroke-width="3"/><path d="M20 20l8 8" stroke="#c4541f" stroke-width="4" stroke-linecap="round"/></svg>MECH</div></header>
+ <nav class="tabs" id="tabs" role="tablist"></nav>
+ <main id="view"></main>
+</div>
+<div id="toast" role="status" aria-live="polite"></div>
+<script>
+/* ---- API client: talks to the MECH v3 backend on the same server (/api/v3) ---- */
+const BASE="/api/v3";
+let SVC=[],WS=[];
+const MODE={sos:"SOS roadside",in_home:"In-Home",in_workshop:"In-Workshop"};
+const STATUS={requested:"Waiting for a quote",quoted:"Quote received",accepted:"Quote accepted",in_progress:"Work in progress",completed:"Completed",cancelled:"Cancelled",payment:"Payment",payment_confirmed:"Payment confirmed",payment_rejected:"Payment rejected"};
+const TOKEN={get(){try{return localStorage.getItem("mech_token")||""}catch(e){return""}},set(v){try{v?localStorage.setItem("mech_token",v):localStorage.removeItem("mech_token")}catch(e){}}};
+async function call(method,path,body){
+ let r;try{r=await fetch(BASE+path,{method,headers:{"Content-Type":"application/json",...(TOKEN.get()?{Authorization:"Bearer "+TOKEN.get()}:{})},body:body?JSON.stringify(body):undefined})}catch(e){throw Error("Cannot reach the server. Check your connection and try again.")}
+ const d=await r.json().catch(()=>({}));if(!r.ok)throw Error(d.error||"Something went wrong. Try again.");return d}
+const sv=id=>SVC.find(s=>s.id===id);
+const wsn=id=>WS.find(w=>w.id===id);
+const when=t=>{const d=new Date(t);return isNaN(d)?"":d.toLocaleString("en-GB",{day:"numeric",month:"short",hour:"numeric",minute:"2-digit"})};
+function adapt(x){const pays=(x.payments||[]).filter(p=>p.status!=="rejected"),p=pays[pays.length-1];
+ return{code:x.code,phone:x.phone,veh:(x.vehicle_type==="car"?"Car":"Bike")+(x.vehicle_model?" · "+x.vehicle_model:""),mode:x.mode,svcN:x.service||"Repair",
+  w:x.workshop?{n:x.workshop.name,a:x.workshop.area}:null,status:x.status,price:x.quoted_price==null?null:+x.quoted_price,
+  pay:p?{method:p.method,status:p.status}:null,rev:x.reviewed?1:0,
+  ev:(x.events||[]).map(e=>[/^Payment/.test(e.note||"")?"payment":e.status,when(e.created_at)+(e.note?" · "+e.note:"")])}}
+const api={
+ create:async f=>(await call("POST","/bookings",{name:f.name.trim(),phone:f.phone,vehicle_type:f.vt,vehicle_model:f.model.trim(),mode:f.mode,service_id:f.svc,description:f.desc.trim(),address:f.addr.trim(),workshop_id:f.ws||null})).code,
+ find:async(code,phone)=>adapt(await call("GET","/bookings/track?code="+encodeURIComponent(code.trim())+"&phone="+encodeURIComponent(phone))),
+ accept:b=>call("POST",`/bookings/${b.code}/accept`,{phone:b.phone}),
+ cancel:b=>call("POST",`/bookings/${b.code}/cancel`,{phone:b.phone}),
+ pay:(b,m,t)=>call("POST",`/bookings/${b.code}/pay`,{phone:b.phone,method:m,trx_id:t}),
+ review:(b,r)=>call("POST",`/bookings/${b.code}/review`,{phone:b.phone,rating:r})
+};
+/* ---- UI ---- */
+const S={tab:"book",step:1,f:{vt:"bike",mode:"sos",svc:null,name:"",phone:"",addr:"",desc:"",model:"",ws:""},done:null,found:null,tq:{code:"",phone:""},user:null,mine:[],loadErr:"",auth:"login",otp:null,rate:0,err:""};
+const $=s=>document.querySelector(s);
+const esc=t=>String(t??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const tk=n=>"৳ "+Number(n).toLocaleString("en-IN");
+const okPhone=p=>/^(\+?88)?01[3-9]\d{8}$/.test(p.replace(/[\s-]/g,""));
+const nPhone=p=>p.replace(/\D/g,"").slice(-11);
+function toast(m){const t=$("#toast");t.textContent=m;t.classList.add("on");clearTimeout(toast.h);toast.h=setTimeout(()=>t.classList.remove("on"),2400)}
+const opt=(attr,val,on,title,sub,cls="")=>`<button class="opt ${cls}" ${attr}="${val}" aria-pressed="${on}"><b>${title}</b><span>${sub}</span></button>`;
+
+function book(){
+ const f=S.f;
+ if(!SVC.length)return `<div class="empty">${esc(S.loadErr||"Loading services…")}</div>`;
+ if(S.done)return `<div class="card"><h2>Request sent</h2><p>Save this code. You need it with your phone number to track the booking.</p><div class="code">${S.done}</div><p class="hint">Workshops near you will send a quote. Open Track to see it.</p><div class="act"><button class="btn" data-go="track" data-code="${S.done}">Track this booking</button><button class="btn ghost" data-act="again">Book another</button></div></div>`;
+ const head=`<div class="prog">Step ${S.step} of 4</div>`;
+ if(S.step===1)return head+`<h1>What do you need fixed?</h1><p class="lead">Pick your vehicle and how you want it handled.</p>
+  <div class="opts two">${opt("data-vt","bike",f.vt==="bike","Bike","Motorcycle or scooter")}${opt("data-vt","car",f.vt==="car","Car","Sedan, SUV or microbus")}</div>
+  <div class="opts">${opt("data-mode","sos",f.mode==="sos","SOS roadside","Stuck right now. A nearby workshop comes to you.","sos")}${opt("data-mode","in_home",f.mode==="in_home","In-Home","A mechanic visits your home or office.")}${opt("data-mode","in_workshop",f.mode==="in_workshop","In-Workshop","You drive or ride to a workshop you choose.")}</div>
+  <button class="btn" data-act="next">Next</button>`;
+ if(S.step===2){const l=SVC.filter(s=>(s.v==="both"||s.v===f.vt)&&(f.mode!=="sos"||s.sos));
+  return head+`<h1>Which service?</h1><p class="lead">${f.mode==="sos"?"These are available for roadside help.":"Typical prices are a guide. The workshop confirms the exact quote."}</p><div class="opts">${l.map(s=>opt("data-svc",s.id,f.svc===s.id,s.n,"From about "+tk(s.p))).join("")}</div><div class="err" id="err">${esc(S.err)}</div><div class="act"><button class="btn ghost" data-act="back">Back</button><button class="btn" data-act="next">Next</button></div>`}
+ if(S.step===3){const ws=WS.filter(w=>w.m.includes(f.mode));
+  return head+`<h1>Your details</h1><p class="lead">We only share your phone number with a workshop after you accept its quote.</p>
+  <label for="f-name">Your name</label><input id="f-name" data-f="name" value="${esc(f.name)}" autocomplete="name">
+  <label for="f-phone">Phone number</label><input id="f-phone" data-f="phone" value="${esc(f.phone)}" inputmode="tel" placeholder="01XXXXXXXXX" autocomplete="tel">
+  <label for="f-model">Vehicle model <small>(optional)</small></label><input id="f-model" data-f="model" value="${esc(f.model)}" placeholder="${f.vt==="car"?"Toyota Axio":"Honda CB150"}">
+  ${f.mode!=="in_workshop"?`<label for="f-addr">${f.mode==="sos"?"Where are you now?":"Address"}</label><input id="f-addr" data-f="addr" value="${esc(f.addr)}" placeholder="Road, area, nearby landmark">`:""}
+  <label for="f-ws">${f.mode==="in_workshop"?"Workshop":"Workshop (optional)"}</label><select id="f-ws" data-f="ws"><option value="">${f.mode==="in_workshop"?"Choose a workshop":"Any available workshop"}</option>${ws.map(w=>`<option value="${w.id}" ${f.ws===w.id?"selected":""}>${esc(w.n)} · ${w.a} · rated ${w.r}</option>`).join("")}</select>
+  <label for="f-desc">What is wrong? <small>(optional)</small></label><textarea id="f-desc" data-f="desc">${esc(f.desc)}</textarea>
+  <div class="err" id="err">${esc(S.err)}</div><div class="act"><button class="btn ghost" data-act="back">Back</button><button class="btn" data-act="next">Review</button></div>`}
+ const w=wsn(f.ws);
+ return head+`<h1>Check and send</h1><div class="card"><dl><dt>Vehicle</dt><dd>${f.vt==="car"?"Car":"Bike"}${f.model?" · "+esc(f.model):""}</dd><dt>Type</dt><dd><span class="tag ${f.mode==="sos"?"sos":""}">${MODE[f.mode]}</span></dd><dt>Service</dt><dd>${esc(sv(f.svc).n)}</dd>${f.addr?`<dt>Location</dt><dd>${esc(f.addr)}</dd>`:""}<dt>Workshop</dt><dd>${w?esc(w.n):"First available workshop to quote"}</dd><dt>Contact</dt><dd>${esc(f.name)} · ${esc(f.phone)}</dd>${f.desc?`<dt>Problem</dt><dd>${esc(f.desc)}</dd>`:""}</dl></div><div class="act"><button class="btn ghost" data-act="back">Back</button><button class="btn" data-act="send">Send request</button></div>`}
+
+function track(){
+ const form=`<h1>Track a booking</h1><p class="lead">Enter your booking code and the phone number you booked with.</p><label for="t-code">Booking code</label><input id="t-code" data-t="code" value="${esc(S.tq.code)}" placeholder="MB-XXXXXX" autocapitalize="characters"><label for="t-phone">Phone number</label><input id="t-phone" data-t="phone" value="${esc(S.tq.phone)}" inputmode="tel"><div class="err" id="err">${esc(S.err)}</div><div class="act"><button class="btn" data-act="find">Find booking</button></div>`;
+ const b=S.found;if(!b)return form;
+ const w=b.w,paid=b.pay&&b.pay.status!=="rejected";
+ let box="";
+ if(b.status==="quoted")box=`<div class="card"><h2>${esc(w?.n)} quoted ${tk(b.price)}</h2><p>Accepting shares your phone number with the workshop so they can confirm the visit.</p><div class="act"><button class="btn" data-act="accept">Accept quote</button><button class="btn ghost" data-act="cancel">Decline</button></div></div>`;
+ else if(["accepted","in_progress","completed"].includes(b.status)&&!paid)box=`<div class="card"><h2>Pay ${tk(b.price)}</h2><label for="p-m">Method</label><select id="p-m"><option value="bkash">bKash</option><option value="nagad">Nagad</option><option value="cash">Cash to the workshop</option></select><label for="p-t">Transaction ID <small>(bKash or Nagad)</small></label><input id="p-t"><div class="err" id="err">${esc(S.err)}</div><div class="act"><button class="btn" data-act="pay">I have paid</button></div></div>`;
+ else if(paid)box=`<div class="card"><h2>Payment</h2><span class="tag ${b.pay.status==="confirmed"?"ok":""}">${b.pay.status==="confirmed"?"Confirmed by workshop":"Waiting for the workshop to confirm"}</span></div>`;
+ if(b.status==="completed"&&!b.rev)box+=`<div class="card"><h2>How was the job?</h2><div class="stars" role="group" aria-label="Rating">${[1,2,3,4,5].map(n=>`<button data-star="${n}" aria-pressed="${S.rate===n}" aria-label="${n} star${n>1?"s":""}">${n}</button>`).join("")}</div><div class="act"><button class="btn alt" data-act="review">Send review</button></div></div>`;
+ if(b.rev)box+=`<div class="card"><h2>Thanks for your review</h2><p>Your review is saved.</p></div>`;
+ const canCancel=["requested","quoted","accepted"].includes(b.status);
+ return `<button class="btn ghost" data-act="close">Back</button><h1 style="margin-top:14px">${esc(b.code)}</h1><p class="lead"><span class="tag ${b.status==="cancelled"?"bad":b.status==="completed"?"ok":""}">${STATUS[b.status]}</span></p>
+ <div class="card"><dl><dt>Service</dt><dd>${esc(b.svcN)}</dd><dt>Vehicle</dt><dd>${esc(b.veh)}</dd><dt>Type</dt><dd>${MODE[b.mode]}</dd><dt>Workshop</dt><dd>${w?esc(w.n)+" · "+w.a:"Waiting for a workshop"}</dd>${b.price&&b.status!=="requested"?`<dt>Quote</dt><dd>${tk(b.price)}</dd>`:""}</dl></div>${box}
+ <div class="card"><h2>Progress</h2><ul class="tl">${b.ev.map(e=>`<li>${STATUS[e[0]]||"Update"}<br><small>${esc(e[1])}</small></li>`).join("")}</ul></div>
+ ${canCancel&&b.status!=="quoted"?`<button class="btn ghost" data-act="cancel">Cancel booking</button>`:""}`}
+
+function account(){
+ const u=S.user;
+ if(u){const l=S.mine;return `<h1>Hi, ${esc(u.name.split(" ")[0])}</h1><p class="lead">${esc(u.email)}</p><h2>Your bookings</h2>${l.length?l.map(b=>`<div class="card"><div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap"><b>${esc(b.svcN)}</b><span class="tag">${STATUS[b.status]}</span></div><div class="hint">${esc(b.code)} · ${esc(b.veh)}</div><div class="act"><button class="btn alt" data-go="track" data-code="${b.code}" data-phone="${b.phone}">Open</button></div></div>`).join(""):`<div class="empty">No bookings yet. Book a repair and it shows up here.</div>`}<div class="act"><button class="btn ghost" data-act="logout">Log out</button></div>`}
+ const seg=`<div class="seg" role="group" aria-label="Account"><button data-auth="login" aria-pressed="${S.auth==="login"}">Log in</button><button data-auth="register" aria-pressed="${S.auth==="register"}">Create account</button></div>`;
+ if(S.otp)return `<h1>Check your email</h1><p class="lead">We sent a 6-digit code to ${esc(S.otp.email)}. It expires in 10 minutes.</p><label for="a-code">Code</label><input id="a-code" inputmode="numeric" maxlength="6" autocomplete="one-time-code"><div class="err" id="err">${esc(S.err)}</div><div class="act"><button class="btn" data-act="verify">Verify</button></div>`;
+ return `<h1>Your account</h1><p class="lead">An account keeps all your bookings in one place. You can still book without one.</p>${seg}
+ ${S.auth==="register"?`<label for="a-name">Full name</label><input id="a-name" autocomplete="name"><label for="a-phone">Phone number</label><input id="a-phone" inputmode="tel" placeholder="01XXXXXXXXX">`:""}
+ <label for="a-email">Email</label><input id="a-email" type="email" autocomplete="email"><label for="a-pw">Password ${S.auth==="register"?"<small>(8 characters or more)</small>":""}</label><input id="a-pw" type="password" autocomplete="${S.auth==="register"?"new-password":"current-password"}"><div class="err" id="err">${esc(S.err)}</div><div class="act"><button class="btn" data-act="${S.auth}">${S.auth==="login"?"Log in":"Create account"}</button></div>`}
+
+function render(){
+ $("#tabs").innerHTML=[["book","Book a repair"],["track","Track"],["account",S.user?"My bookings":"Account"]].map(([k,l])=>`<button role="tab" data-tab="${k}" aria-selected="${S.tab===k}">${l}</button>`).join("");
+ $("#view").innerHTML={book,track,account}[S.tab]();
+}
+const val=id=>($(id)||{}).value||"";
+function fail(m){S.err=m;const e=$("#err");if(e)e.textContent=m;else toast(m)}
+document.addEventListener("input",e=>{const f=e.target.dataset;if(f.f)S.f[f.f]=e.target.value;if(f.t)S.tq[f.t]=e.target.value});
+let busy=false;
+function saveUser(u){S.user=u;try{u?localStorage.setItem("mech_user",JSON.stringify(u)):localStorage.removeItem("mech_user")}catch(e){}}
+async function loadMine(){if(!TOKEN.get())return;try{S.mine=(await call("GET","/me/bookings")).bookings.map(adapt)}catch(e){if(/Not allowed/.test(e.message)){TOKEN.set("");saveUser(null)}}render()}
+document.addEventListener("click",async e=>{
+ const c=e.target.closest("button");if(!c||busy)return;const d=c.dataset;S.err="";
+ if(d.tab){S.tab=d.tab;render();if(d.tab==="account")loadMine();return}
+ if(d.vt){S.f.vt=d.vt;S.f.svc=null}
+ if(d.mode){S.f.mode=d.mode;S.f.svc=null;S.f.ws=""}
+ if(d.svc)S.f.svc=+d.svc;
+ if(d.auth)S.auth=d.auth;
+ if(d.star)S.rate=+d.star;
+ busy=true;
+ try{
+  if(d.go){S.tab=d.go;S.found=null;if(d.code){S.tq.code=d.code;S.tq.phone=d.phone||S.f.phone||S.tq.phone;if(d.phone)S.found=await api.find(S.tq.code,S.tq.phone)}}
+  const b=S.found,again=async m=>{S.found=await api.find(b.code,b.phone);toast(m)};
+  switch(d.act){
+  case"next":
+   if(S.step===2&&!S.f.svc)return fail("Choose a service to continue.");
+   if(S.step===3){const f=S.f;if(!f.name.trim())return fail("Enter your name.");if(!okPhone(f.phone))return fail("Enter a valid Bangladesh mobile number, like 01712345678.");if(f.mode!=="in_workshop"&&!f.addr.trim())return fail("Tell us where the vehicle is.");if(f.mode==="in_workshop"&&!f.ws)return fail("Choose a workshop.")}
+   S.step++;break;
+  case"back":S.step--;break;
+  case"send":S.f.phone=nPhone(S.f.phone);S.done=await api.create(S.f);S.tq={code:S.done,phone:S.f.phone};if(S.user)loadMine();break;
+  case"again":S.done=null;S.step=1;S.f.svc=null;break;
+  case"find":S.found=await api.find(S.tq.code,S.tq.phone);S.rate=0;break;
+  case"close":S.found=null;break;
+  case"accept":await api.accept(b);await again("Quote accepted");break;
+  case"cancel":await api.cancel(b);await again("Booking cancelled");break;
+  case"pay":{const m=val("#p-m"),t=val("#p-t").trim();if(m!=="cash"&&!t)return fail("Enter the transaction ID from your payment message.");await api.pay(b,m,t);await again("Payment sent");break}
+  case"review":if(!S.rate)return toast("Pick a rating from 1 to 5");await api.review(b,S.rate);await again("Thanks for your review");break;
+  case"login":{const em=val("#a-email").trim().toLowerCase(),r=await call("POST","/auth/login",{email:em,password:val("#a-pw")});
+   if(r.role!=="customer")return fail("This is the customer app. Workshops and admins log in at /portal.");
+   TOKEN.set(r.token);saveUser({name:r.name,phone:nPhone(r.phone||""),email:em});S.f.name=S.user.name;S.f.phone=S.user.phone;loadMine();break}
+  case"register":{const n=val("#a-name").trim(),p=val("#a-phone"),em=val("#a-email").trim().toLowerCase(),pw=val("#a-pw");
+   if(!n||!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em))return fail("Enter your name and a valid email.");if(!okPhone(p))return fail("Enter a valid Bangladesh mobile number.");if(pw.length<8)return fail("Password needs 8 characters or more.");
+   await call("POST","/auth/register",{name:n,phone:nPhone(p),email:em,password:pw,role:"customer"});S.otp={name:n,phone:nPhone(p),email:em};break}
+  case"verify":{const r=await call("POST","/auth/verify-otp",{email:S.otp.email,code:val("#a-code").trim()});TOKEN.set(r.token);saveUser({name:r.name||S.otp.name,phone:nPhone(r.phone||S.otp.phone),email:S.otp.email});S.f.name=S.user.name;S.f.phone=S.user.phone;S.otp=null;toast("Account created");loadMine();break}
+  case"logout":TOKEN.set("");saveUser(null);S.mine=[];break}
+ }catch(x){fail(x.message);return}finally{busy=false}
+ render();window.scrollTo(0,0)});
+async function init(){
+ render();
+ try{const[a,b]=await Promise.all([call("GET","/services"),call("GET","/workshops")]);
+  SVC=a.services.map(x=>({id:x.id,n:x.name,v:x.vehicle,sos:x.sos_ok,p:+x.base_price}));
+  WS=b.workshops.map(x=>({id:x.id,n:x.name,a:x.area,m:x.modes,r:+x.rating}))}
+ catch(e){S.loadErr=e.message}
+ try{const u=JSON.parse(localStorage.getItem("mech_user")||"null");if(u&&TOKEN.get()){S.user=u;S.f.name=u.name;S.f.phone=u.phone}}catch(e){}
+ render();if(S.user)loadMine()}
+init();
+</script>
+</body>
+</html>
