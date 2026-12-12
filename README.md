@@ -4,8 +4,9 @@ One Python service now serves everything from the same address, so the pages cal
 
 | URL | What it is |
 |---|---|
-| `/` | Customer app (book, track, pay, review, account) |
-| `/portal` | Staff portal: workshops log in or register here, admins log in here |
+| `/` | Customer app: home page, 4-step booking (with GPS pin and scheduling), compare quotes, track, pay, review, account, Bangla/English |
+| `/portal` | Staff portal: workshops (requests, quotes, jobs, payments, profile, availability) and admins (workshops, bookings, payments, fee dues, services) |
+| `/terms` `/privacy` `/policies` | Legal pages (set `SUPPORT_EMAIL` so they show your contact address; have them reviewed locally before launch) |
 | `/api/v3/...` | The API |
 
 Files: `v3_api.py`, `schema.sql`, `requirements.txt`, `public/customer.html`, `public/portal.html`. Keep the `public` folder next to `v3_api.py`.
@@ -33,7 +34,8 @@ Environment variables:
 | DATABASE_URL | Neon connection string |
 | SECRET_KEY | long random string (e.g. `python -c "import secrets;print(secrets.token_hex(32))"`) |
 | ADMIN_EMAIL / ADMIN_PASSWORD | your admin login (created on first start) |
-| SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS, SMTP_FROM | optional, free: Brevo (300 emails/day) or Gmail app password |
+| SUPPORT_EMAIL | contact address shown on the legal pages |
+| SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS, SMTP_FROM | optional, free: Brevo (300 emails/day) or Gmail app password. Used for sign-up codes, password resets, and alerts to workshops and customers |
 | DEV_OTP | `1` only while testing, returns the OTP in the response |
 
 No SMTP set? OTP codes are printed in the Render logs, so registration still works at $0.
@@ -48,17 +50,19 @@ curl -X POST $URL/api/v3/bookings -H 'Content-Type: application/json' -d '{
 ```
 
 ## Endpoints (all under /api/v3)
-Public: `GET /services` `GET /workshops?area=&mode=&service_id=` `POST /auth/register` `POST /auth/verify-otp` `POST /auth/login`
-Guest or customer: `POST /bookings`, `GET /bookings/track?code=&phone=`,
-`POST /bookings/{code}/accept|cancel|pay|review` (body includes `phone`)
+Public: `GET /health` `GET /config` `GET /services` `GET /workshops?area=&mode=&service_id=` `POST /auth/register|verify-otp|login|resend-otp|forgot|reset`
+Guest or customer: `POST /bookings` (optional `email`, `scheduled_at`, `lat`, `lng`), `GET /bookings/track?code=&phone=` (includes the quotes to compare),
+`POST /bookings/{code}/accept` (body: `phone`, `quote_id`), `/cancel`, `/pay`, `/review`
 Customer: `GET /me/bookings`
-Workshop: `GET /workshop/bookings`, `POST /workshop/bookings/{id}/quote|status`, `GET /workshop/payments`, `POST /workshop/payments/{id}/confirm`
-Admin: `GET /admin/overview|workshops|bookings|payments`, `POST /admin/workshops/{id}/status`, `POST /admin/payments/{id}/confirm`
+Workshop: `GET /workshop/bookings`, `POST /workshop/bookings/{id}/quote|status`, `GET|POST /workshop/profile`, `GET /workshop/payments`, `POST /workshop/payments/{id}/confirm`
+Admin: `GET /admin/overview|workshops|bookings|payments|dues|services`, `POST /admin/workshops/{id}/status|settle`, `POST /admin/bookings/{id}/cancel`,
+`POST /admin/payments/{id}/confirm|refund`, `POST /admin/services`, `POST /admin/services/{id}`
 
 ## Flow
-requested → (workshop quotes) quoted → (customer accepts) accepted → in_progress → completed
+requested → (workshops quote; several can compete) quoted → (customer chooses one quote) accepted → in_progress → completed
+Open requests that nobody answers close automatically: SOS after 3 hours, others after 3 days. SOS requests only reach workshops within 25 km of the pin when both locations are known.
 Payment: customer submits bKash/Nagad trx ID or cash → workshop or admin confirms → platform fee (default 10%) is recorded.
-Customer phone is hidden from workshops until the customer accepts the quote.
+Customer phone is hidden from workshops until the customer chooses that workshop's quote. The platform fee (default 10%) is owed by the workshop on every confirmed payment and is marked as settled by an admin in the Dues tab.
 
 ## Automation (set up once, then it runs itself)
 - **GitHub Actions CI** (`.github/workflows/ci.yml`): every push runs the API tests on a real Postgres and checks the pages parse.

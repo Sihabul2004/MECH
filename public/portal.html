@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>MECH staff portal</title>
 <meta name="claude:search" content="Working demo of the MECH car and bike repair marketplace for Dhaka. A workshop portal to quote requests, run jobs and confirm payments, and an admin console to approve workshops and watch bookings and fees. Uses sample data. Charcoal, steel blue and burnt orange.">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;700;800&family=Public+Sans:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;700;800&family=Public+Sans:wght@400;500;600&family=Noto+Sans+Bengali:wght@400;600;700&display=swap">
 <style>
 :root{--bg:#f5f5f2;--sf:#fff;--ink:#23272d;--mute:#69717b;--line:#dcdcd6;--steel:#3f6b8f;--or:#c4541f;--ok:#2f7d4f;--bad:#b3322d;--sel:#23272d;--seltx:#fff;
 color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
@@ -55,6 +55,9 @@ th{font:700 13px Archivo,sans-serif;color:var(--mute)}tr:last-child td{border-bo
 .err{color:var(--bad);font-size:14px;min-height:20px;margin-top:8px}.banner{background:var(--sf);border:1px solid var(--or);border-left:5px solid var(--or);border-radius:6px;padding:12px 16px;margin-bottom:16px}
 .lead{color:var(--mute);margin:6px 0 16px}.top .btn{padding:8px 14px}
 a{color:var(--steel)}
+html[lang=bn] *{font-family:"Noto Sans Bengali","Public Sans",system-ui,sans-serif!important}
+a.btn{display:inline-block;text-decoration:none}
+.form{max-width:480px}
 </style>
 </head>
 <body>
@@ -66,6 +69,7 @@ a{color:var(--steel)}
   </header>
   <nav class="tabs" id="tabs" role="tablist"></nav>
   <main id="view"></main>
+  <footer class="meta" style="margin-top:36px;display:flex;gap:16px;flex-wrap:wrap"><a href="/terms">Terms</a><a href="/privacy">Privacy</a><a href="/policies">Cancellation &amp; refunds</a></footer>
 </div>
 <div id="toast" role="status" aria-live="polite"></div>
 <script>
@@ -73,107 +77,171 @@ a{color:var(--steel)}
 const BASE="/api/v3";
 const LS={get(k){try{return localStorage.getItem(k)||""}catch(e){return""}},set(k,v){try{v?localStorage.setItem(k,v):localStorage.removeItem(k)}catch(e){}}};
 async function call(method,path,body){
- let r;try{r=await fetch(BASE+path,{method,headers:{"Content-Type":"application/json",...(LS.get("mech_ptoken")?{Authorization:"Bearer "+LS.get("mech_ptoken")}:{})},body:body?JSON.stringify(body):undefined})}catch(e){throw Error("Cannot reach the server. Check your connection and try again.")}
- const d=await r.json().catch(()=>({}));
+ let r;const wake=setTimeout(()=>toast("Waking up the server. This can take up to a minute…"),5000);
+ try{r=await fetch(BASE+path,{method,headers:{"Content-Type":"application/json",...(LS.get("mech_ptoken")?{Authorization:"Bearer "+LS.get("mech_ptoken")}:{})},body:body?JSON.stringify(body):undefined})}catch(e){clearTimeout(wake);throw Error("Cannot reach the server. Check your connection and try again.")}
+ clearTimeout(wake);const d=await r.json().catch(()=>({}));
  if(r.status===401&&LS.get("mech_ptoken")){signOut();throw Error("Your session expired. Log in again.")}
  if(!r.ok)throw Error(d.error||"Something went wrong. Try again.");return d}
 const MODE={sos:"SOS",in_home:"In-Home",in_workshop:"In-Workshop"};
 const STATUS={requested:"New",quoted:"Quote sent",accepted:"Accepted",in_progress:"In progress",completed:"Completed",cancelled:"Cancelled"};
 const ago=t=>{const m=Math.max(0,Math.round((Date.now()-new Date(t))/6e4));return m<1?"Just now":m<60?m+" min ago":m<1440?Math.round(m/60)+" hr ago":Math.round(m/1440)+" days ago"};
-const adaptB=x=>({id:x.id,code:x.code,name:x.guest_name,phone:x.guest_phone,veh:(x.vehicle_type==="car"?"Car":"Bike")+(x.vehicle_model?" · "+x.vehicle_model:""),mode:x.mode,svcN:x.service_name||"Repair",addr:x.address,desc:x.description,status:x.status,ws:x.workshop_id,wsName:x.workshop_name,price:x.quoted_price==null?null:+x.quoted_price,ago:ago(x.created_at),lat:x.lat,lng:x.lng});
+const dhaka=t=>new Date(t).toLocaleString("en-GB",{weekday:"short",day:"numeric",month:"short",hour:"numeric",minute:"2-digit",timeZone:"Asia/Dhaka"});
+const adaptB=x=>({id:x.id,code:x.code,name:x.guest_name,phone:x.guest_phone,veh:(x.vehicle_type==="car"?"Car":"Bike")+(x.vehicle_model?" · "+x.vehicle_model:""),mode:x.mode,svcN:x.service_name||"Repair",addr:x.address,desc:x.description,status:x.status,ws:x.workshop_id,wsName:x.workshop_name,price:x.quoted_price==null?null:+x.quoted_price,ago:ago(x.created_at),lat:x.lat,lng:x.lng,when:x.scheduled_at,myPrice:x.my_price==null?null:+x.my_price,myEta:x.my_eta,qn:+(x.quote_count||0),dist:x.distance_km});
 /* ---- state ---- */
-const S={token:LS.get("mech_ptoken"),role:LS.get("mech_prole"),name:LS.get("mech_pname"),tab:"",auth:"login",otp:null,svcs:[],ws:null,bk:[],pay:[],admin:{ov:null,workshops:[]},err:"",loading:false};
+const S={token:LS.get("mech_ptoken"),role:LS.get("mech_prole"),name:LS.get("mech_pname"),tab:"",auth:"login",otp:null,fp:null,svcs:[],ws:null,bk:[],pay:[],prof:null,admin:{ov:null,workshops:[],dues:[],services:[]},reg:{},pl:null,err:"",seen:null};
 const $=s=>document.querySelector(s);
 const esc=t=>String(t??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const tk=n=>"৳ "+Number(n).toLocaleString("en-IN");
 const val=id=>($(id)||{}).value||"";
-function toast(m){const t=$("#toast");t.textContent=m;t.classList.add("on");clearTimeout(toast.h);toast.h=setTimeout(()=>t.classList.remove("on"),2400)}
-function fail(m){S.err=m;const e=$("#err");if(e)e.textContent=m;else toast(m)}
-function signOut(){["mech_ptoken","mech_prole","mech_pname"].forEach(k=>LS.set(k,""));S.token=S.role=S.name="";S.ws=null;S.bk=[];S.pay=[];S.tab="";render()}
-function setSession(r){S.token=r.token;S.role=r.role;S.name=r.name||"";LS.set("mech_ptoken",r.token);LS.set("mech_prole",r.role);LS.set("mech_pname",S.name);S.tab=""}
+/* ---- Bangla ---- */
+const BN={"MECH staff":"MECH স্টাফ","Refresh":"রিফ্রেশ","Log out":"লগ আউট","Log in":"লগ ইন","Register a workshop":"ওয়ার্কশপ নিবন্ধন","For workshops and admins. Customers use the main MECH app.":"ওয়ার্কশপ ও অ্যাডমিনদের জন্য। গ্রাহকেরা মূল MECH অ্যাপ ব্যবহার করেন।","Email":"ইমেইল","Password":"পাসওয়ার্ড","(8 characters or more)":"(কমপক্ষে ৮ অক্ষর)","Forgot password?":"পাসওয়ার্ড ভুলে গেছেন?","Forgot your password?":"পাসওয়ার্ড ভুলে গেছেন?","Enter your email and we will send you a code.":"আপনার ইমেইল দিন, আমরা একটি কোড পাঠাব।","Send code":"কোড পাঠান","Back to log in":"লগ ইনে ফিরে যান","Set a new password":"নতুন পাসওয়ার্ড দিন","New password":"নতুন পাসওয়ার্ড","Change password":"পাসওয়ার্ড বদলান","Code":"কোড","Verify":"যাচাই করুন","Send a new code":"নতুন কোড পাঠান","Check your email":"ইমেইল দেখুন",
+"An admin reviews every new workshop before it can send quotes.":"নতুন প্রতিটি ওয়ার্কশপ অ্যাডমিন যাচাই করার পরেই দাম পাঠাতে পারে।","Your name":"আপনার নাম","Phone number":"ফোন নম্বর","Workshop name":"ওয়ার্কশপের নাম","Area":"এলাকা","Workshop address":"ওয়ার্কশপের ঠিকানা","What you offer":"আপনি কী দেন","SOS roadside":"জরুরি সড়ক সহায়তা (SOS)","In-Home":"বাসায় সার্ভিস","In-Workshop":"ওয়ার্কশপে সার্ভিস","Services":"সেবা","Loading…":"লোড হচ্ছে…","Send for approval":"অনুমোদনের জন্য পাঠান","Use my workshop location":"আমার ওয়ার্কশপের অবস্থান ব্যবহার করুন","Location saved":"অবস্থান সংরক্ষিত হয়েছে","Add your location so nearby SOS requests reach you first.":"আপনার অবস্থান দিন, তাহলে কাছের SOS অনুরোধ আপনি আগে পাবেন।",
+"Requests":"অনুরোধ","Jobs":"কাজ","Payments":"পেমেন্ট","Profile":"প্রোফাইল","Overview":"সারসংক্ষেপ","Workshops":"ওয়ার্কশপ","Bookings":"বুকিং","Dues":"পাওনা",
+"New":"নতুন","Quote sent":"দাম দেওয়া হয়েছে","Accepted":"গৃহীত","In progress":"কাজ চলছে","Completed":"সম্পন্ন","Cancelled":"বাতিল","SOS":"জরুরি (SOS)","Send quote":"দাম পাঠান","Update quote":"দাম আপডেট করুন","Start job":"কাজ শুরু করুন","Mark completed":"কাজ সম্পন্ন করুন","Open map":"ম্যাপ খুলুন","Price ৳":"দাম ৳","ETA min":"পৌঁছাতে (মিনিট)","Just now":"এইমাত্র","Phone shown after the customer chooses your quote":"গ্রাহক আপনার দাম বেছে নিলে ফোন নম্বর দেখা যাবে",
+"Waiting for admin approval.":"অ্যাডমিনের অনুমোদনের অপেক্ষায়।","Your workshop is suspended.":"আপনার ওয়ার্কশপ স্থগিত করা হয়েছে।","You are paused. New requests are hidden until you resume.":"আপনার ওয়ার্কশপ বিরতিতে আছে। আবার চালু না করা পর্যন্ত নতুন অনুরোধ আসবে না।","No open requests right now. New requests that match what you offer appear here.":"এখন কোনো খোলা অনুরোধ নেই। আপনি যা দেন তার সাথে মিলে এমন নতুন অনুরোধ এখানে আসবে।","No jobs yet. Accepted quotes become jobs here.":"এখনও কোনো কাজ নেই। গৃহীত দাম এখানে কাজ হয়ে যাবে।",
+"Booking":"বুকিং","Method":"পদ্ধতি","Trx ID":"ট্রানজেকশন আইডি","Amount":"পরিমাণ","Fee":"ফি","Status":"অবস্থা","Needs confirmation":"নিশ্চিত করতে হবে","Confirmed":"নিশ্চিত","Rejected":"গ্রহণ হয়নি","Refunded":"ফেরত","Confirm":"নিশ্চিত করুন","Reject":"বাতিল করুন","Refund":"ফেরত দিন","bKash":"বিকাশ","Nagad":"নগদ","Cash":"নগদ টাকা","No payments yet. They appear here after a customer accepts a quote and pays.":"এখনও কোনো পেমেন্ট নেই। গ্রাহক দাম গ্রহণ করে পরিশোধ করলে এখানে দেখা যাবে।",
+"Pause new requests":"নতুন অনুরোধ বন্ধ রাখুন","Resume":"আবার চালু করুন","You are accepting new requests.":"আপনি নতুন অনুরোধ নিচ্ছেন।","Jobs done":"সম্পন্ন কাজ","Paid by customers":"গ্রাহকদের পরিশোধ","Platform fees to pay":"প্ল্যাটফর্ম ফি বাকি","Platform fees paid":"প্ল্যাটফর্ম ফি পরিশোধিত","Recent reviews":"সাম্প্রতিক রিভিউ","No reviews yet.":"এখনও কোনো রিভিউ নেই।","Workshop details":"ওয়ার্কশপের তথ্য","Use my current location":"আমার বর্তমান অবস্থান ব্যবহার করুন","Save changes":"পরিবর্তন সংরক্ষণ","Saved":"সংরক্ষিত হয়েছে",
+"Turn on alerts":"অ্যালার্ট চালু করুন","Alerts on":"অ্যালার্ট চালু",
+"Total bookings":"মোট বুকিং","Waiting for a quote":"দামের অপেক্ষায়","Jobs running":"চলমান কাজ","Paid through MECH":"MECH-এর মাধ্যমে পরিশোধিত","Platform fees":"প্ল্যাটফর্ম ফি","Fees still owed":"বাকি ফি","Workshops to approve":"অনুমোদনের অপেক্ষায় ওয়ার্কশপ",
+"Workshop":"ওয়ার্কশপ","Owner":"মালিক","Offers":"যা দেয়","Awaiting approval":"অনুমোদনের অপেক্ষায়","Approved":"অনুমোদিত","Suspended":"স্থগিত","Approve":"অনুমোদন দিন","Suspend":"স্থগিত করুন","No workshops have registered yet.":"এখনও কোনো ওয়ার্কশপ নিবন্ধন করেনি।","Code":"কোড","Service":"সেবা","Type":"ধরন","Customer":"গ্রাহক","Quote":"দাম","When":"কখন","Cancel":"বাতিল","Open":"খোলা","No bookings yet.":"এখনও কোনো বুকিং নেই।","Earned":"আয়","Fees owed":"বাকি ফি","Mark fees paid":"ফি পরিশোধ হয়েছে","Nothing owed right now.":"এখন কিছু বাকি নেই।",
+"Add a service":"সেবা যোগ করুন","Name":"নাম","Category":"ক্যাটেগরি","Vehicle":"যানবাহন","Both":"দুটোই","Car":"গাড়ি","Bike":"বাইক","Add":"যোগ করুন","Show":"দেখান","Hide":"লুকান","Save price":"দাম সংরক্ষণ","Base price":"প্রাথমিক দাম","Price":"দাম","Visible":"দৃশ্যমান","Hidden":"লুকানো","Allow as SOS":"SOS হিসেবে দিন","SOS?":"SOS?","Yes":"হ্যাঁ","No":"না",
+"Quote sent to customer":"গ্রাহককে দাম পাঠানো হয়েছে","Job started":"কাজ শুরু হয়েছে","Job marked completed":"কাজ সম্পন্ন হয়েছে","Payment confirmed":"পেমেন্ট নিশ্চিত","Payment rejected":"পেমেন্ট বাতিল","Workshop approved":"ওয়ার্কশপ অনুমোদিত","Workshop suspended":"ওয়ার্কশপ স্থগিত","Updated":"হালনাগাদ হয়েছে","Enter a price in taka":"টাকায় দাম লিখুন","A new request just came in":"নতুন একটি অনুরোধ এসেছে","Waking up the server. This can take up to a minute…":"সার্ভার চালু হচ্ছে। এক মিনিট পর্যন্ত লাগতে পারে…","Terms":"শর্তাবলি","Privacy":"গোপনীয়তা","Cancellation & refunds":"বাতিল ও ফেরত",
+"Wrong email or password":"ইমেইল বা পাসওয়ার্ড ভুল","Invalid code":"কোডটি সঠিক নয়","Code expired. Request a new one.":"কোডের মেয়াদ শেষ। নতুন কোড নিন।","Your workshop does not offer this type of service":"আপনার ওয়ার্কশপ এই ধরনের সেবা দেয় না","The customer picked another workshop for this request":"গ্রাহক এই অনুরোধের জন্য অন্য ওয়ার্কশপ বেছে নিয়েছেন","This request is no longer open":"এই অনুরোধ আর খোলা নেই","Your workshop is awaiting admin approval":"আপনার ওয়ার্কশপ অ্যাডমিনের অনুমোদনের অপেক্ষায়"};
+const BNX=[[/^(\d+) min ago$/,"$1 মিনিট আগে"],[/^(\d+) hr ago$/,"$1 ঘণ্টা আগে"],[/^(\d+) days ago$/,"$1 দিন আগে"],[/^(.*) km away$/,"$1 কিমি দূরে"],[/^(\d+) quotes? so far$/,"এ পর্যন্ত $1টি দাম"],[/^Your quote: (.*)$/,"আপনার দাম: $1"],[/^You can look around, but you can’t send quotes until an admin approves (.*)\.$/,"আপনি দেখতে পারবেন, তবে অ্যাডমিন $1 অনুমোদন না করা পর্যন্ত দাম পাঠাতে পারবেন না।"],[/^Waiting for customer · (.*)$/,"গ্রাহকের অপেক্ষায় · $1"],[/^Signed in as admin$/,"অ্যাডমিন হিসেবে লগ ইন"],[/^(.*) · rated (.*) \((\d+) reviews\)$/,"$1 · রেটিং $2 ($3টি রিভিউ)"]];
+let LANG=LS.get("mech_lang")||"en";
+function tr(s){if(LANG!=="bn"||!s)return s;const k=String(s).trim();if(!k)return s;let o=BN[k];if(o==null)for(const[re,to]of BNX)if(re.test(k)){o=k.replace(re,to);break}return o==null?s:String(s).replace(k,()=>o)}
+function translate(){if(LANG!=="bn")return;const w=document.createTreeWalker(document.querySelector(".wrap"),NodeFilter.SHOW_TEXT);let n;while((n=w.nextNode())){if(n.parentNode.id==="lang")continue;const v=tr(n.nodeValue);if(v!==n.nodeValue)n.nodeValue=v}document.querySelectorAll("[placeholder]").forEach(e=>{e.placeholder=tr(e.placeholder)})}
+function toast(m){const t=$("#toast");t.textContent=tr(m);t.classList.add("on");clearTimeout(toast.h);toast.h=setTimeout(()=>t.classList.remove("on"),2400)}
+function fail(m){S.err=m;const e=$("#err");if(e)e.textContent=tr(m);else toast(m)}
+/* ---- alerts for new requests (browser notification + sound; free, works while the page is open) ---- */
+function beep(){try{const c=new(window.AudioContext||window.webkitAudioContext)(),o=c.createOscillator(),g=c.createGain();o.connect(g);g.connect(c.destination);o.frequency.value=880;g.gain.value=.15;o.start();setTimeout(()=>{o.stop();c.close()},400)}catch(e){}}
+function alertNew(){
+ if(S.role!=="workshop")return;
+ const open=S.bk.filter(b=>!b.ws&&b.status==="requested"),ids=new Set(open.map(b=>b.id));
+ if(S.seen){const fresh=open.filter(b=>!S.seen.has(b.id));if(fresh.length){beep();toast("A new request just came in");try{if("Notification" in window&&Notification.permission==="granted")new Notification("MECH: "+fresh[0].svcN,{body:(fresh[0].addr||"")+(fresh[0].dist!=null?" · "+fresh[0].dist+" km":"")})}catch(e){}}}
+ S.seen=ids;document.title=(ids.size?"("+ids.size+") ":"")+"MECH staff"}
 /* ---- data ---- */
+function signOut(){["mech_ptoken","mech_prole","mech_pname"].forEach(k=>LS.set(k,""));S.token=S.role=S.name="";S.ws=null;S.bk=[];S.pay=[];S.prof=null;S.seen=null;S.tab="";document.title="MECH staff";render()}
+function setSession(r){S.token=r.token;S.role=r.role;S.name=r.name||"";LS.set("mech_ptoken",r.token);LS.set("mech_prole",r.role);LS.set("mech_pname",S.name);S.tab=""}
 async function refresh(){
  if(!S.token)return;
  try{
-  if(S.role==="workshop"){const[b,p]=await Promise.all([call("GET","/workshop/bookings"),call("GET","/workshop/payments")]);S.ws=b.workshop;S.bk=b.bookings.map(adaptB);S.pay=p.payments}
-  else if(S.role==="admin"){const[o,w,b,p]=await Promise.all([call("GET","/admin/overview"),call("GET","/admin/workshops"),call("GET","/admin/bookings"),call("GET","/admin/payments")]);S.admin={ov:o,workshops:w.workshops};S.bk=b.bookings.map(adaptB);S.pay=p.payments}
+  if(S.role==="workshop"){const[b,p,pr]=await Promise.all([call("GET","/workshop/bookings"),call("GET","/workshop/payments"),S.tab==="profile"?call("GET","/workshop/profile"):null]);S.ws=b.workshop;S.bk=b.bookings.map(adaptB);S.pay=p.payments;if(pr)S.prof=pr;alertNew()}
+  else if(S.role==="admin"){const[o,w,b,p,d,sv]=await Promise.all([call("GET","/admin/overview"),call("GET","/admin/workshops"),call("GET","/admin/bookings"),call("GET","/admin/payments"),call("GET","/admin/dues"),S.tab==="services"?call("GET","/admin/services"):null]);S.admin={ov:o,workshops:w.workshops,dues:d.workshops,services:sv?sv.services:S.admin.services};S.bk=b.bookings.map(adaptB);S.pay=p.payments}
   else{signOut();return}
  }catch(e){if(S.token)toast(e.message)}
- S.loading=false;render()}
+ render()}
 /* ---- views ---- */
 const mineB=()=>S.bk.filter(b=>S.ws&&b.ws===S.ws.id);
-const openB=()=>S.bk.filter(b=>!b.ws&&b.status==="requested");
-const TABS={workshop:()=>[["requests","Requests",openB().length+mineB().filter(b=>b.status==="quoted").length],["jobs","Jobs",mineB().filter(b=>["accepted","in_progress"].includes(b.status)).length],["payments","Payments",S.pay.filter(p=>p.status==="pending").length]],
- admin:()=>[["overview","Overview",0],["workshops","Workshops",S.admin.workshops.filter(w=>w.status==="pending").length],["bookings","Bookings",0],["payments","Payments",S.pay.filter(p=>p.status==="pending").length]]};
+const reqB=()=>S.bk.filter(b=>["requested","quoted"].includes(b.status));
+const TABS={workshop:()=>[["requests","Requests",reqB().length],["jobs","Jobs",mineB().filter(b=>["accepted","in_progress"].includes(b.status)).length],["payments","Payments",S.pay.filter(p=>p.status==="pending").length],["profile","Profile",0]],
+ admin:()=>[["overview","Overview",0],["workshops","Workshops",S.admin.workshops.filter(w=>w.status==="pending").length],["bookings","Bookings",0],["payments","Payments",S.pay.filter(p=>p.status==="pending").length],["dues","Dues",0],["services","Services",0]]};
 function job(b){
- const showPhone=!!b.phone;let act="";
- if(b.status==="requested")act=`<input type="number" min="1" placeholder="Price ৳" id="pr-${b.id}" aria-label="Price in taka"><input type="number" min="5" placeholder="ETA min" id="eta-${b.id}" aria-label="Arrival time in minutes"><button class="btn" data-act="quote" data-id="${b.id}">Send quote</button>`;
- else if(b.status==="quoted")act=`<span class="tag">Waiting for customer · ${tk(b.price)}</span>`;
+ let act="";
+ if(["requested","quoted"].includes(b.status)){const has=b.myPrice!=null;
+  act=`<input type="number" min="1" placeholder="Price ৳" id="pr-${b.id}" value="${has?b.myPrice:""}" aria-label="Price in taka"><input type="number" min="5" placeholder="ETA min" id="eta-${b.id}" value="${b.myEta||""}" aria-label="Arrival time in minutes"><button class="btn" data-act="quote" data-id="${b.id}">${has?"Update quote":"Send quote"}</button>${has?`<span class="tag">Your quote: ${tk(b.myPrice)}</span>`:""}${b.qn?`<span class="tag">${b.qn} quote${b.qn>1?"s":""} so far</span>`:""}`}
  else if(b.status==="accepted")act=`<button class="btn alt" data-act="start" data-id="${b.id}">Start job</button>`;
  else if(b.status==="in_progress")act=`<button class="btn" data-act="done" data-id="${b.id}">Mark completed</button>`;
+ const meta=[esc(b.code),esc(b.ago),b.addr?esc(b.addr):"",b.dist!=null?`${b.dist} km away`:"",b.when?esc(dhaka(b.when)):"",b.lat?`<a href="https://www.google.com/maps?q=${b.lat},${b.lng}" target="_blank" rel="noopener">Open map</a>`:"",STATUS[b.status],b.price&&b.ws?tk(b.price):""].filter(Boolean).map(x=>`<span>${x}</span>`).join(" · ");
  return `<article class="job ${b.mode==="sos"?"sos":""}"><div class="row"><h3>${esc(b.svcN)} · ${esc(b.veh)}</h3><span class="tag ${b.mode==="sos"?"sos":""}">${MODE[b.mode]}</span></div>
- <div class="meta">${esc(b.code)} · ${esc(b.ago)}${b.addr?" · "+esc(b.addr):""}${b.lat?` · <a href="https://www.google.com/maps?q=${b.lat},${b.lng}" target="_blank" rel="noopener">Open map</a>`:""} · ${STATUS[b.status]}${b.price&&b.status!=="requested"?" · "+tk(b.price):""}</div>
- <div>${esc(b.desc)}</div><div class="meta" style="margin:8px 0 0">${esc(b.name)} · ${showPhone?esc(b.phone):"Phone shown after the customer accepts your quote"}</div>
+ <div class="meta">${meta}</div><div>${esc(b.desc)}</div><div class="meta" style="margin:8px 0 0">${esc(b.name)} · ${b.phone?esc(b.phone):"Phone shown after the customer chooses your quote"}</div>
  ${act?`<div class="act">${act}</div>`:""}</article>`}
-function payRows(list,showWs){return list.length?`<div class="tw"><table><thead><tr><th>Booking</th><th>Method</th><th>Trx ID</th><th>Amount</th><th>Fee</th><th>Status</th><th></th></tr></thead><tbody>`+list.map(p=>`<tr><td>${esc(p.code)}</td><td>${p.method==="bkash"?"bKash":p.method==="nagad"?"Nagad":"Cash"}</td><td>${esc(p.trx_id||"–")}</td><td>${tk(p.amount)}</td><td>${p.status==="confirmed"?tk(p.platform_fee):"–"}</td><td><span class="tag ${p.status==="confirmed"?"ok":p.status==="rejected"?"bad":""}">${p.status==="pending"?"Needs confirmation":p.status==="confirmed"?"Confirmed":"Rejected"}</span></td><td>${p.status==="pending"?`<button class="btn alt" data-act="payok" data-id="${p.id}">Confirm</button> <button class="btn ghost" data-act="payno" data-id="${p.id}">Reject</button>`:""}</td></tr>`).join("")+`</tbody></table></div>`:`<div class="empty">No payments yet. They appear here after a customer accepts a quote and pays.</div>`}
+function payRows(list,admin){return list.length?`<div class="tw"><table><thead><tr><th>Booking</th><th>Method</th><th>Trx ID</th><th>Amount</th><th>Fee</th><th>Status</th><th></th></tr></thead><tbody>`+list.map(p=>`<tr><td>${esc(p.code)}</td><td>${p.method==="bkash"?"bKash":p.method==="nagad"?"Nagad":"Cash"}</td><td>${esc(p.trx_id||"–")}</td><td>${tk(p.amount)}</td><td>${p.status==="confirmed"?tk(p.platform_fee):"–"}</td><td><span class="tag ${p.status==="confirmed"?"ok":p.status==="pending"?"":"bad"}">${{pending:"Needs confirmation",confirmed:"Confirmed",rejected:"Rejected",refunded:"Refunded"}[p.status]}</span></td><td>${p.status==="pending"?`<button class="btn alt" data-act="payok" data-id="${p.id}">Confirm</button> <button class="btn ghost" data-act="payno" data-id="${p.id}">Reject</button>`:p.status==="confirmed"&&admin?`<button class="btn ghost" data-act="refund" data-id="${p.id}">Refund</button>`:""}</td></tr>`).join("")+`</tbody></table></div>`:`<div class="empty">No payments yet. They appear here after a customer accepts a quote and pays.</div>`}
+const chk=(n,v,on,l)=>`<label class="chk"><input type="checkbox" name="${n}" value="${v}" ${on?"checked":""}>${esc(l)}</label>`;
+const modeBoxes=sel=>Object.entries(MODE).map(([k,l])=>chk("mode",k,sel.includes(k),l==="SOS"?"SOS roadside":l)).join("");
+const svcBoxes=sel=>S.svcs.map(x=>chk("svc",x.id,sel.includes(x.id),x.name)).join("")||`<span class="lead">Loading…</span>`;
 function authView(){
  const seg=`<div class="seg" role="group" aria-label="Account"><button data-auth="login" aria-pressed="${S.auth==="login"}">Log in</button><button data-auth="register" aria-pressed="${S.auth==="register"}">Register a workshop</button></div>`;
- if(S.otp)return `<div class="form"><h2>Check your email</h2><p class="lead">We sent a 6-digit code to ${esc(S.otp.email)}. It expires in 10 minutes.</p><label for="a-code">Code</label><input id="a-code" inputmode="numeric" maxlength="6" autocomplete="one-time-code"><div class="err" id="err">${esc(S.err)}</div><div class="act"><button class="btn" data-act="verify">Verify</button></div></div>`;
- if(S.auth==="login")return `<div class="form">${seg}<p class="lead">For workshops and admins. Customers use the main MECH app.</p><label for="a-email">Email</label><input id="a-email" type="email" autocomplete="email"><label for="a-pw">Password</label><input id="a-pw" type="password" autocomplete="current-password"><div class="err" id="err">${esc(S.err)}</div><div class="act"><button class="btn" data-act="login">Log in</button></div></div>`;
+ const err=`<div class="err" id="err">${esc(S.err)}</div>`;
+ if(S.otp)return `<div class="form"><h2>Check your email</h2><p class="lead">We sent a 6-digit code to ${esc(S.otp.email)}. It expires in 10 minutes.</p><label for="a-code">Code</label><input id="a-code" inputmode="numeric" maxlength="6" autocomplete="one-time-code">${err}<div class="act"><button class="btn" data-act="verify">Verify</button><button class="btn ghost" data-act="resend">Send a new code</button></div></div>`;
+ if(S.auth==="forgot")return S.fp?`<div class="form"><h2>Set a new password</h2><p class="lead">We sent a 6-digit code to ${esc(S.fp.email)}.</p><label for="a-code">Code</label><input id="a-code" inputmode="numeric" maxlength="6" autocomplete="one-time-code"><label for="a-pw">New password <small>(8 characters or more)</small></label><input id="a-pw" type="password" autocomplete="new-password">${err}<div class="act"><button class="btn" data-act="reset">Change password</button><button class="btn ghost" data-auth="login">Back to log in</button></div></div>`
+  :`<div class="form"><h2>Forgot your password?</h2><p class="lead">Enter your email and we will send you a code.</p><label for="a-email">Email</label><input id="a-email" type="email" autocomplete="email">${err}<div class="act"><button class="btn" data-act="forgot">Send code</button><button class="btn ghost" data-auth="login">Back to log in</button></div></div>`;
+ if(S.auth==="login")return `<div class="form">${seg}<p class="lead">For workshops and admins. Customers use the main MECH app.</p><label for="a-email">Email</label><input id="a-email" type="email" autocomplete="email"><label for="a-pw">Password</label><input id="a-pw" type="password" autocomplete="current-password">${err}<div class="act"><button class="btn" data-act="login">Log in</button><button class="btn ghost" data-auth="forgot">Forgot password?</button></div></div>`;
  return `<div class="form">${seg}<p class="lead">An admin reviews every new workshop before it can send quotes.</p>
  <label for="a-name">Your name</label><input id="a-name" autocomplete="name"><label for="a-phone">Phone number</label><input id="a-phone" inputmode="tel" placeholder="01XXXXXXXXX"><label for="a-email">Email</label><input id="a-email" type="email" autocomplete="email"><label for="a-pw">Password <small>(8 characters or more)</small></label><input id="a-pw" type="password" autocomplete="new-password">
  <label for="w-name">Workshop name</label><input id="w-name"><label for="w-area">Area</label><input id="w-area" placeholder="Mirpur, Dhanmondi, Uttara..."><label for="w-addr">Workshop address</label><input id="w-addr" autocomplete="street-address">
- <label>What you offer</label>${Object.entries(MODE).map(([k,l])=>`<label class="chk"><input type="checkbox" name="mode" value="${k}" ${k==="in_workshop"?"checked":""}>${l==="SOS"?"SOS roadside":l}</label>`).join("")}
- <label>Services</label>${S.svcs.map(x=>`<label class="chk"><input type="checkbox" name="svc" value="${x.id}">${esc(x.name)}</label>`).join("")||`<span class="lead">Loading…</span>`}
- <div class="err" id="err">${esc(S.err)}</div><div class="act"><button class="btn" data-act="register">Send for approval</button></div></div>`}
+ <p class="lead" style="margin:12px 0 4px">Add your location so nearby SOS requests reach you first.</p><div class="act" style="margin-top:0"><button class="btn ghost" data-act="regloc">Use my workshop location</button><span class="meta" id="reg-note">${S.reg.lat?"Location saved":""}</span></div>
+ <label>What you offer</label>${modeBoxes(["in_workshop"])}<label>Services</label>${svcBoxes([])}${err}<div class="act"><button class="btn" data-act="register">Send for approval</button></div></div>`}
+function profileView(){
+ const p=S.prof;if(!p)return `<div class="empty">Loading…</div>`;const w=p.workshop;
+ return `<div class="stats"><div class="stat"><b>${p.jobs_done}</b><span>Jobs done</span></div><div class="stat"><b>${tk(p.earned)}</b><span>Paid by customers</span></div><div class="stat"><b>${tk(p.fees_due)}</b><span>Platform fees to pay</span></div><div class="stat"><b>${tk(p.fees_paid)}</b><span>Platform fees paid</span></div></div>
+ <div class="card"><p>${w.available?"You are accepting new requests.":"You are paused. New requests are hidden until you resume."}</p><div class="act" style="margin-top:0"><button class="btn ${w.available?"ghost":""}" data-act="avail">${w.available?"Pause new requests":"Resume"}</button></div></div>
+ <h2>Recent reviews</h2>${p.reviews.length?p.reviews.map(r=>`<div class="card"><b>${"★".repeat(r.rating)}${"☆".repeat(5-r.rating)}</b> <span class="meta">${esc(r.service||"")}</span>${r.comment?`<p style="margin:6px 0 0">${esc(r.comment)}</p>`:""}</div>`).join(""):`<div class="empty">No reviews yet.</div>`}
+ <h2 style="margin-top:24px">Workshop details</h2><div class="form"><label for="w-name">Workshop name</label><input id="w-name" value="${esc(w.name)}"><label for="w-area">Area</label><input id="w-area" value="${esc(w.area)}"><label for="w-addr">Workshop address</label><input id="w-addr" value="${esc(w.address)}">
+ <div class="act"><button class="btn ghost" data-act="proloc">Use my current location</button><span class="meta" id="reg-note">${w.lat?"Location saved":""}</span></div>
+ <label>What you offer</label>${modeBoxes(w.modes)}<label>Services</label>${svcBoxes(w.service_ids)}<div class="err" id="err">${esc(S.err)}</div><div class="act"><button class="btn" data-act="saveprof">Save changes</button></div></div>`}
 function view(){
  if(S.role==="workshop"){
   if(!S.ws)return `<div class="empty">Loading…</div>`;
-  const banner=S.ws.status!=="approved"?`<div class="banner"><b>${S.ws.status==="pending"?"Waiting for admin approval.":"Your workshop is suspended."}</b> You can look around, but you can’t send quotes until an admin approves ${esc(S.ws.name)}.</div>`:"";
-  if(S.tab==="requests"){const l=[...openB(),...mineB().filter(b=>b.status==="quoted")];return banner+(l.length?l.map(job).join(""):`<div class="empty">No open requests right now. New requests that match what you offer appear here.</div>`)}
+  const banner=S.ws.status!=="approved"?`<div class="banner"><b>${S.ws.status==="pending"?"Waiting for admin approval.":"Your workshop is suspended."}</b> You can look around, but you can’t send quotes until an admin approves ${esc(S.ws.name)}.</div>`:(!S.ws.available?`<div class="banner">You are paused. New requests are hidden until you resume.</div>`:"");
+  if(S.tab==="requests"){const l=reqB();return banner+(l.length?l.map(job).join(""):`<div class="empty">No open requests right now. New requests that match what you offer appear here.</div>`)}
   if(S.tab==="jobs"){const l=mineB().filter(b=>["accepted","in_progress","completed"].includes(b.status));return banner+(l.length?l.map(job).join(""):`<div class="empty">No jobs yet. Accepted quotes become jobs here.</div>`)}
-  return payRows(S.pay)}
+  if(S.tab==="profile")return profileView();
+  return payRows(S.pay,false)}
  const o=S.admin.ov;if(!o)return `<div class="empty">Loading…</div>`;
  if(S.tab==="overview"){const c=k=>o.bookings[k]||0,total=Object.values(o.bookings).reduce((a,b)=>a+b,0);
-  return `<div class="stats"><div class="stat"><b>${total}</b><span>Total bookings</span></div><div class="stat"><b>${c("requested")}</b><span>Waiting for a quote</span></div><div class="stat"><b>${c("accepted")+c("in_progress")}</b><span>Jobs running</span></div><div class="stat"><b>${tk(o.gmv)}</b><span>Paid through MECH</span></div><div class="stat"><b>${tk(o.fees)}</b><span>Platform fees</span></div><div class="stat"><b>${o.workshops.pending||0}</b><span>Workshops to approve</span></div></div>`}
- if(S.tab==="workshops")return S.admin.workshops.length?`<div class="tw"><table><thead><tr><th>Workshop</th><th>Area</th><th>Owner</th><th>Offers</th><th>Status</th><th></th></tr></thead><tbody>`+S.admin.workshops.map(w=>`<tr><td><b>${esc(w.name)}</b></td><td>${esc(w.area)}</td><td>${esc(w.owner_name)}<br><span class="meta">${esc(w.phone||w.email)}</span></td><td>${w.modes.map(x=>MODE[x]).join(", ")}</td><td><span class="tag ${w.status==="approved"?"ok":w.status==="suspended"?"bad":""}">${w.status==="pending"?"Awaiting approval":w.status==="approved"?"Approved":"Suspended"}</span></td><td>${w.status!=="approved"?`<button class="btn alt" data-act="wapprove" data-id="${w.id}">Approve</button>`:`<button class="btn ghost" data-act="wsuspend" data-id="${w.id}">Suspend</button>`}</td></tr>`).join("")+`</tbody></table></div>`:`<div class="empty">No workshops have registered yet.</div>`;
- if(S.tab==="bookings")return S.bk.length?`<div class="tw"><table><thead><tr><th>Code</th><th>Service</th><th>Type</th><th>Customer</th><th>Workshop</th><th>Quote</th><th>Status</th></tr></thead><tbody>`+S.bk.map(b=>`<tr><td>${esc(b.code)}</td><td>${esc(b.svcN)}<br><span class="meta">${esc(b.veh)}</span></td><td>${MODE[b.mode]}</td><td>${esc(b.name)}</td><td>${esc(b.wsName||"Open")}</td><td>${b.price&&b.status!=="requested"?tk(b.price):"–"}</td><td>${STATUS[b.status]}</td></tr>`).join("")+`</tbody></table></div>`:`<div class="empty">No bookings yet.</div>`;
- return payRows(S.pay)}
+  return `<div class="stats"><div class="stat"><b>${total}</b><span>Total bookings</span></div><div class="stat"><b>${c("requested")+c("quoted")}</b><span>Waiting for a quote</span></div><div class="stat"><b>${c("accepted")+c("in_progress")}</b><span>Jobs running</span></div><div class="stat"><b>${tk(o.gmv)}</b><span>Paid through MECH</span></div><div class="stat"><b>${tk(o.fees)}</b><span>Platform fees</span></div><div class="stat"><b>${tk(o.fees_due)}</b><span>Fees still owed</span></div><div class="stat"><b>${o.workshops.pending||0}</b><span>Workshops to approve</span></div></div>`}
+ if(S.tab==="workshops")return S.admin.workshops.length?`<div class="tw"><table><thead><tr><th>Workshop</th><th>Area</th><th>Owner</th><th>Offers</th><th>Status</th><th></th></tr></thead><tbody>`+S.admin.workshops.map(w=>`<tr><td><b>${esc(w.name)}</b></td><td>${esc(w.area)}</td><td>${esc(w.owner_name)}<br><span class="meta">${esc(w.phone||w.email)}</span></td><td>${w.modes.map(x=>`<span>${MODE[x]}</span>`).join(", ")}</td><td><span class="tag ${w.status==="approved"?"ok":w.status==="suspended"?"bad":""}">${w.status==="pending"?"Awaiting approval":w.status==="approved"?"Approved":"Suspended"}</span></td><td>${w.status!=="approved"?`<button class="btn alt" data-act="wapprove" data-id="${w.id}">Approve</button>`:`<button class="btn ghost" data-act="wsuspend" data-id="${w.id}">Suspend</button>`}</td></tr>`).join("")+`</tbody></table></div>`:`<div class="empty">No workshops have registered yet.</div>`;
+ if(S.tab==="bookings")return S.bk.length?`<div class="tw"><table><thead><tr><th>Code</th><th>Service</th><th>Type</th><th>Customer</th><th>Workshop</th><th>Quote</th><th>When</th><th>Status</th><th></th></tr></thead><tbody>`+S.bk.map(b=>`<tr><td>${esc(b.code)}</td><td>${esc(b.svcN)}<br><span class="meta">${esc(b.veh)}</span></td><td>${MODE[b.mode]}</td><td>${esc(b.name)}</td><td>${b.wsName?esc(b.wsName):"<span>Open</span>"}</td><td>${b.price&&b.ws?tk(b.price):"–"}</td><td>${b.when?esc(dhaka(b.when)):"–"}</td><td>${STATUS[b.status]}</td><td>${["completed","cancelled"].includes(b.status)?"":`<button class="btn ghost" data-act="acancel" data-id="${b.id}">Cancel</button>`}</td></tr>`).join("")+`</tbody></table></div>`:`<div class="empty">No bookings yet.</div>`;
+ if(S.tab==="dues")return S.admin.dues.length?`<div class="tw"><table><thead><tr><th>Workshop</th><th>Area</th><th>Earned</th><th>Fees owed</th><th></th></tr></thead><tbody>`+S.admin.dues.map(d=>`<tr><td><b>${esc(d.name)}</b></td><td>${esc(d.area)}</td><td>${tk(d.earned)}</td><td>${tk(d.fees_due)}</td><td>${+d.fees_due>0?`<button class="btn alt" data-act="settle" data-id="${d.id}">Mark fees paid</button>`:""}</td></tr>`).join("")+`</tbody></table></div>`:`<div class="empty">Nothing owed right now.</div>`;
+ if(S.tab==="services")return `<h2>Add a service</h2><div class="form" style="max-width:640px"><div class="act" style="margin-top:0"><input id="n-name" placeholder="Name" aria-label="Name" style="width:200px"><input id="n-cat" placeholder="Category" aria-label="Category" style="width:140px"><select id="n-veh" aria-label="Vehicle" style="width:110px"><option value="both">Both</option><option value="car">Car</option><option value="bike">Bike</option></select><input id="n-price" type="number" min="0" placeholder="Base price" aria-label="Base price" style="width:120px"></div>${chk("nsos","1",false,"Allow as SOS")}<div class="err" id="err">${esc(S.err)}</div><div class="act"><button class="btn" data-act="svadd">Add</button></div></div>
+  <div class="tw" style="margin-top:20px"><table><thead><tr><th>Service</th><th>Category</th><th>Vehicle</th><th>Price</th><th>SOS?</th><th></th></tr></thead><tbody>`+S.admin.services.map(x=>`<tr><td>${esc(x.name)}${x.active?"":` <span class="tag">Hidden</span>`}</td><td>${esc(x.category)}</td><td>${x.vehicle==="both"?"Both":x.vehicle==="car"?"Car":"Bike"}</td><td><input type="number" min="0" id="sp-${x.id}" value="${x.base_price==null?"":+x.base_price}" aria-label="Price" style="width:100px"></td><td>${x.sos_ok?"Yes":"No"}</td><td><button class="btn alt" data-act="svsave" data-id="${x.id}">Save price</button> <button class="btn ghost" data-act="svsos" data-id="${x.id}">SOS?</button> <button class="btn ghost" data-act="svhide" data-id="${x.id}">${x.active?"Hide":"Show"}</button></td></tr>`).join("")+`</tbody></table></div>`;
+ return payRows(S.pay,true)}
 function render(){
- $("#hdr").innerHTML=S.token?`<button class="btn ghost" data-act="refresh">Refresh</button> <button class="btn ghost" data-act="logout">Log out</button>`:"";
- if(!S.token){$("#who").textContent="";$("#tabs").innerHTML="";$("#view").innerHTML=authView();return}
+ const a=("Notification" in window)?Notification.permission:"denied";
+ $("#hdr").innerHTML=S.token?`${S.role==="workshop"&&a==="default"?`<button class="btn ghost" data-act="alerts">Turn on alerts</button> `:""}<button class="btn ghost" data-act="refresh">Refresh</button> <button class="btn ghost" data-act="logout">Log out</button> <button class="btn ghost" id="lang" data-lang="toggle">${LANG==="bn"?"English":"বাংলা"}</button>`:`<button class="btn ghost" id="lang" data-lang="toggle">${LANG==="bn"?"English":"বাংলা"}</button>`;
+ document.documentElement.lang=LANG;
+ if(!S.token){$("#who").textContent="";$("#tabs").innerHTML="";$("#view").innerHTML=authView();translate();return}
  $("#who").textContent=S.role==="admin"?"Signed in as admin":(S.ws?`${S.ws.name} · ${S.ws.area} · rated ${S.ws.rating} (${S.ws.rating_count} reviews)`:S.name);
  const t=TABS[S.role]();if(!t.some(x=>x[0]===S.tab))S.tab=t[0][0];
  $("#tabs").innerHTML=t.map(([k,l,n])=>`<button role="tab" data-tab="${k}" aria-selected="${k===S.tab}">${l}${n?`<span class="n">${n}</span>`:""}</button>`).join("");
- $("#view").innerHTML=view()}
+ $("#view").innerHTML=view();translate()}
 /* ---- actions ---- */
 let busy=false;
 const okPhone=p=>/^(\+?88)?01[3-9]\d{8}$/.test(p.replace(/[\s-]/g,""));
 const checked=n=>[...document.querySelectorAll(`input[name=${n}]:checked`)].map(x=>x.value);
+const geo=()=>new Promise((res,rej)=>{if(!navigator.geolocation)return rej(Error("Location is not available on this device."));navigator.geolocation.getCurrentPosition(p=>res({lat:+p.coords.latitude.toFixed(6),lng:+p.coords.longitude.toFixed(6)}),()=>rej(Error("Could not get your location. Allow location access and try again.")),{enableHighAccuracy:true,timeout:15000})});
 document.addEventListener("click",async e=>{
  const c=e.target.closest("button");if(!c||busy)return;const d=c.dataset;S.err="";
- if(d.tab){S.tab=d.tab;return render()}
- if(d.auth){S.auth=d.auth;if(d.auth==="register"&&!S.svcs.length)loadSvcs();return render()}
+ if(d.lang){LANG=LANG==="bn"?"en":"bn";LS.set("mech_lang",LANG);return render()}
+ if(d.tab){S.tab=d.tab;render();if(d.tab==="profile"||d.tab==="services")refresh();return}
+ if(d.auth){S.auth=d.auth;S.fp=null;if(d.auth==="register"&&!S.svcs.length)loadSvcs();return render()}
  if(!d.act)return;const id=d.id;busy=true;
  try{switch(d.act){
-  case"login":{const r=await call("POST","/auth/login",{email:val("#a-email").trim(),password:val("#a-pw")});if(r.role==="customer"){return fail("This portal is for workshops and admins. Customers use the main MECH app.")}setSession(r);S.loading=true;await refresh();return}
+  case"login":{const r=await call("POST","/auth/login",{email:val("#a-email").trim(),password:val("#a-pw")});if(r.role==="customer")return fail("This portal is for workshops and admins. Customers use the main MECH app.");setSession(r);await refresh();return}
+  case"forgot":{const em=val("#a-email").trim().toLowerCase();if(!em)return fail("Enter your email.");await call("POST","/auth/forgot",{email:em});S.fp={email:em};break}
+  case"reset":{const pw=val("#a-pw");if(pw.length<8)return fail("Password needs 8 characters or more.");await call("POST","/auth/reset",{email:S.fp.email,code:val("#a-code").trim(),password:pw});S.fp=null;S.auth="login";toast("Password changed. Log in now.");break}
+  case"resend":await call("POST","/auth/resend-otp",{email:S.otp.email});toast("A new code was sent");return;
+  case"regloc":{const g=await geo();S.reg=g;const n=$("#reg-note");if(n)n.textContent=tr("Location saved");return}
+  case"proloc":{S.pl=await geo();const n=$("#reg-note");if(n)n.textContent=tr("Location saved");return}
   case"register":{const f={name:val("#a-name").trim(),phone:val("#a-phone").trim(),email:val("#a-email").trim().toLowerCase(),pw:val("#a-pw"),wn:val("#w-name").trim(),area:val("#w-area").trim(),addr:val("#w-addr").trim(),modes:checked("mode"),sv:checked("svc").map(Number)};
    if(!f.name||!f.wn||!f.area||!f.addr)return fail("Fill in your name and the workshop name, area and address.");if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(f.email))return fail("Enter a valid email.");if(!okPhone(f.phone))return fail("Enter a valid Bangladesh mobile number.");if(f.pw.length<8)return fail("Password needs 8 characters or more.");if(!f.modes.length)return fail("Pick at least one way you work.");
-   await call("POST","/auth/register",{role:"workshop",name:f.name,phone:f.phone,email:f.email,password:f.pw,workshop_name:f.wn,area:f.area,address:f.addr,modes:f.modes,service_ids:f.sv});S.otp={email:f.email};break}
+   await call("POST","/auth/register",{role:"workshop",name:f.name,phone:f.phone,email:f.email,password:f.pw,workshop_name:f.wn,area:f.area,address:f.addr,modes:f.modes,service_ids:f.sv,lat:S.reg.lat??null,lng:S.reg.lng??null});S.otp={email:f.email};break}
   case"verify":{const r=await call("POST","/auth/verify-otp",{email:S.otp.email,code:val("#a-code").trim()});S.otp=null;setSession(r);await refresh();toast("Workshop registered. An admin will approve it soon.");return}
   case"logout":signOut();return;
+  case"alerts":if("Notification" in window)await Notification.requestPermission();beep();break;
   case"refresh":await refresh();toast("Updated");return;
   case"quote":{const p=+val("#pr-"+id),eta=+val("#eta-"+id);if(!(p>0))return toast("Enter a price in taka");await call("POST",`/workshop/bookings/${id}/quote`,{price:p,eta_minutes:eta||null});toast("Quote sent to customer");break}
   case"start":await call("POST",`/workshop/bookings/${id}/status`,{status:"in_progress"});toast("Job started");break;
   case"done":await call("POST",`/workshop/bookings/${id}/status`,{status:"completed"});toast("Job marked completed");break;
   case"payok":case"payno":await call("POST",`/${S.role}/payments/${id}/confirm`,{reject:d.act==="payno"});toast(d.act==="payok"?"Payment confirmed":"Payment rejected");break;
-  case"wapprove":case"wsuspend":await call("POST",`/admin/workshops/${id}/status`,{status:d.act==="wapprove"?"approved":"suspended"});toast(d.act==="wapprove"?"Workshop approved":"Workshop suspended");break}
+  case"refund":await call("POST",`/admin/payments/${id}/refund`,{});toast("Payment refunded");break;
+  case"avail":await call("POST","/workshop/profile",{available:!S.prof.workshop.available});break;
+  case"saveprof":{const b={name:val("#w-name").trim(),area:val("#w-area").trim(),address:val("#w-addr").trim(),modes:checked("mode"),service_ids:checked("svc").map(Number)};if(S.pl){b.lat=S.pl.lat;b.lng=S.pl.lng}if(!b.name||!b.area||!b.address)return fail("Fill in your name and the workshop name, area and address.");if(!b.modes.length)return fail("Pick at least one way you work.");await call("POST","/workshop/profile",b);S.pl=null;toast("Saved");break}
+  case"wapprove":case"wsuspend":await call("POST",`/admin/workshops/${id}/status`,{status:d.act==="wapprove"?"approved":"suspended"});toast(d.act==="wapprove"?"Workshop approved":"Workshop suspended");break;
+  case"acancel":await call("POST",`/admin/bookings/${id}/cancel`,{});toast("Cancelled");break;
+  case"settle":{const r=await call("POST",`/admin/workshops/${id}/settle`,{});toast("Marked as paid: "+tk(r.settled));break}
+  case"svadd":{const n=val("#n-name").trim();if(!n)return fail("Name");await call("POST","/admin/services",{name:n,category:val("#n-cat").trim()||"General",vehicle:val("#n-veh"),base_price:val("#n-price")===""?null:+val("#n-price"),sos_ok:checked("nsos").length>0});toast("Saved");break}
+  case"svsave":await call("POST",`/admin/services/${id}`,{base_price:val("#sp-"+id)===""?null:+val("#sp-"+id)});toast("Saved");break;
+  case"svsos":{const x=S.admin.services.find(s=>String(s.id)===id);await call("POST",`/admin/services/${id}`,{sos_ok:!x.sos_ok});break}
+  case"svhide":{const x=S.admin.services.find(s=>String(s.id)===id);await call("POST",`/admin/services/${id}`,{active:!x.active});break}}
+  if(["forgot","reset","resend"].includes(d.act)){render();return}
   await refresh()}
  catch(x){fail(x.message);return}finally{busy=false}
- render()});
+ });
 async function loadSvcs(){try{S.svcs=(await call("GET","/services")).services;if(!S.token&&S.auth==="register"&&!S.otp)render()}catch(e){}}
 loadSvcs();render();if(S.token)refresh();
-setInterval(()=>{const a=document.activeElement;if(S.token&&!(a&&a.tagName==="INPUT"))refresh()},30000);
+let tick=0;setInterval(()=>{const a=document.activeElement;if(!S.token||S.tab==="profile"||S.tab==="services"||(a&&/INPUT|SELECT|TEXTAREA/.test(a.tagName)))return;tick++;if(S.role==="admin"&&tick%2)return;refresh()},15000);
 </script>
 </body>
 </html>

@@ -68,6 +68,7 @@ a.btn{display:inline-block;text-decoration:none}a{color:var(--steel)}
  <header class="top"><div class="brand"><svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="9" fill="none" stroke="#3f6b8f" stroke-width="5" stroke-dasharray="4.4 3.4"/><circle cx="16" cy="16" r="6" fill="none" stroke="currentColor" stroke-width="3"/><path d="M20 20l8 8" stroke="#c4541f" stroke-width="4" stroke-linecap="round"/></svg>MECH</div><button class="btn ghost" id="lang" data-lang="toggle" style="padding:7px 14px"></button></header>
  <nav class="tabs" id="tabs" role="tablist"></nav>
  <main id="view"></main>
+ <footer class="hint" style="margin-top:36px;display:flex;gap:16px;flex-wrap:wrap"><a href="/terms">Terms</a><a href="/privacy">Privacy</a><a href="/policies">Cancellation &amp; refunds</a></footer>
 </div>
 <div id="toast" role="status" aria-live="polite"></div>
 <script>
@@ -75,21 +76,21 @@ a.btn{display:inline-block;text-decoration:none}a{color:var(--steel)}
 const BASE="/api/v3";
 let SVC=[],WS=[];
 const MODE={sos:"SOS roadside",in_home:"In-Home",in_workshop:"In-Workshop"};
-const STATUS={requested:"Waiting for a quote",quoted:"Quote received",accepted:"Quote accepted",in_progress:"Work in progress",completed:"Completed",cancelled:"Cancelled",payment:"Payment",payment_confirmed:"Payment confirmed",payment_rejected:"Payment rejected"};
+const STATUS={requested:"Waiting for a quote",quoted:"Quote received",accepted:"Quote accepted",in_progress:"Work in progress",completed:"Completed",cancelled:"Cancelled",payment:"Payment",payment_confirmed:"Payment confirmed",payment_rejected:"Payment rejected",payment_refunded:"Payment refunded"};
 const TOKEN={get(){try{return localStorage.getItem("mech_token")||""}catch(e){return""}},set(v){try{v?localStorage.setItem("mech_token",v):localStorage.removeItem("mech_token")}catch(e){}}};
 async function call(method,path,body){
- let r;try{r=await fetch(BASE+path,{method,headers:{"Content-Type":"application/json",...(TOKEN.get()?{Authorization:"Bearer "+TOKEN.get()}:{})},body:body?JSON.stringify(body):undefined})}catch(e){throw Error("Cannot reach the server. Check your connection and try again.")}
- const d=await r.json().catch(()=>({}));if(!r.ok)throw Error(d.error||"Something went wrong. Try again.");return d}
+ let r;const wake=setTimeout(()=>toast("Waking up the server. This can take up to a minute…"),5000);try{r=await fetch(BASE+path,{method,headers:{"Content-Type":"application/json",...(TOKEN.get()?{Authorization:"Bearer "+TOKEN.get()}:{})},body:body?JSON.stringify(body):undefined})}catch(e){clearTimeout(wake);throw Error("Cannot reach the server. Check your connection and try again.")}
+ clearTimeout(wake);const d=await r.json().catch(()=>({}));if(!r.ok)throw Error(d.error||"Something went wrong. Try again.");return d}
 const sv=id=>SVC.find(s=>s.id===id);
 const wsn=id=>WS.find(w=>w.id===id);
 const when=t=>{const d=new Date(t);return isNaN(d)?"":d.toLocaleString("en-GB",{day:"numeric",month:"short",hour:"numeric",minute:"2-digit"})};
 function adapt(x){const pays=(x.payments||[]).filter(p=>p.status!=="rejected"),p=pays[pays.length-1];
  return{code:x.code,phone:x.phone,veh:(x.vehicle_type==="car"?"Car":"Bike")+(x.vehicle_model?" · "+x.vehicle_model:""),mode:x.mode,svcN:x.service||"Repair",
   w:x.workshop?{n:x.workshop.name,a:x.workshop.area,ph:x.workshop.phone,ad:x.workshop.address}:null,status:x.status,price:x.quoted_price==null?null:+x.quoted_price,
-  pay:p?{method:p.method,status:p.status}:null,rev:x.reviewed?1:0,
+  pay:p?{method:p.method,status:p.status}:null,rev:x.reviewed?1:0,when:x.scheduled_at,quotes:(x.quotes||[]).map(q=>({id:q.id,price:+q.price,eta:q.eta_minutes,note:q.note,n:q.workshop.name,a:q.workshop.area,r:+q.workshop.rating,rc:q.workshop.rating_count,d:q.distance_km})),
   ev:(x.events||[]).map(e=>[/^Payment/.test(e.note||"")?"payment":e.status,when(e.created_at)+(e.note?" · "+e.note:"")])}}
 const api={
- create:async f=>(await call("POST","/bookings",{name:f.name.trim(),phone:f.phone,vehicle_type:f.vt,vehicle_model:f.model.trim(),mode:f.mode,service_id:f.svc,description:f.desc.trim(),address:f.addr.trim(),workshop_id:f.ws||null,lat:f.lat||null,lng:f.lng||null})).code,
+ create:async f=>(await call("POST","/bookings",{name:f.name.trim(),phone:f.phone,vehicle_type:f.vt,vehicle_model:f.model.trim(),mode:f.mode,service_id:f.svc,description:f.desc.trim(),address:f.addr.trim(),workshop_id:f.ws||null,lat:f.lat||null,lng:f.lng||null,email:f.email.trim(),scheduled_at:f.mode==="sos"?null:(f.when||null)})).code,
  find:async(code,phone)=>adapt(await call("GET","/bookings/track?code="+encodeURIComponent(code.trim())+"&phone="+encodeURIComponent(phone))),
  accept:b=>call("POST",`/bookings/${b.code}/accept`,{phone:b.phone}),
  cancel:b=>call("POST",`/bookings/${b.code}/cancel`,{phone:b.phone}),
@@ -97,7 +98,7 @@ const api={
  review:(b,r)=>call("POST",`/bookings/${b.code}/review`,{phone:b.phone,rating:r})
 };
 /* ---- UI ---- */
-const S={tab:"home",step:1,f:{vt:"bike",mode:"sos",svc:null,name:"",phone:"",addr:"",desc:"",model:"",ws:"",lat:null,lng:null},done:null,found:null,tq:{code:"",phone:""},user:null,mine:[],loadErr:"",auth:"login",otp:null,rate:0,err:""};
+const S={tab:"home",step:1,f:{vt:"bike",mode:"sos",svc:null,name:"",phone:"",addr:"",desc:"",model:"",ws:"",lat:null,lng:null,email:"",when:""},done:null,found:null,tq:{code:"",phone:""},user:null,mine:[],loadErr:"",auth:"login",otp:null,fp:null,rate:0,err:""};
 const $=s=>document.querySelector(s);
 const BN={"Home":"হোম","Book a repair":"মেরামত বুক করুন","Track":"ট্র্যাক করুন","Account":"অ্যাকাউন্ট","My bookings":"আমার বুকিং",
 "Broken down? Get a mechanic fast.":"গাড়ি বা বাইক নষ্ট? দ্রুত মিস্ত্রি পান।","Book roadside help, a home visit or a workshop slot for your car or bike. Workshops near you send their price before you commit.":"রাস্তায় সহায়তা, বাসায় সার্ভিস বা ওয়ার্কশপে সময় বুক করুন। সিদ্ধান্ত নেওয়ার আগেই কাছের ওয়ার্কশপ দাম জানাবে।",
@@ -124,8 +125,12 @@ const BN={"Home":"হোম","Book a repair":"মেরামত বুক ক�
 "Choose a service to continue.":"চালিয়ে যেতে একটি সেবা বেছে নিন।","Enter your name.":"আপনার নাম লিখুন।","Enter a valid Bangladesh mobile number, like 01712345678.":"সঠিক বাংলাদেশি মোবাইল নম্বর দিন, যেমন 01712345678।","Tell us where the vehicle is.":"যানবাহনটি কোথায় আছে জানান।","Choose a workshop.":"একটি ওয়ার্কশপ বেছে নিন।","Enter the transaction ID from your payment message.":"পেমেন্টের মেসেজ থেকে ট্রানজেকশন আইডি লিখুন।","Pick a rating from 1 to 5":"১ থেকে ৫ এর মধ্যে রেটিং দিন",
 "Enter your name and a valid email.":"আপনার নাম ও সঠিক ইমেইল দিন।","Enter a valid Bangladesh mobile number.":"সঠিক বাংলাদেশি মোবাইল নম্বর দিন।","Password needs 8 characters or more.":"পাসওয়ার্ড কমপক্ষে ৮ অক্ষরের হতে হবে।","Wrong email or password":"ইমেইল বা পাসওয়ার্ড ভুল","Wrong email or password.":"ইমেইল বা পাসওয়ার্ড ভুল।","Email not verified":"ইমেইল যাচাই করা হয়নি","Invalid code":"কোডটি সঠিক নয়","Code expired. Please register again.":"কোডের মেয়াদ শেষ। আবার নিবন্ধন করুন।","Email already registered":"এই ইমেইল আগে থেকেই নিবন্ধিত",
 "Booking not found. Check the code and phone number.":"বুকিং পাওয়া যায়নি। কোড ও ফোন নম্বর দেখে নিন।","Cannot reach the server. Check your connection and try again.":"সার্ভারে যোগাযোগ করা যাচ্ছে না। ইন্টারনেট দেখে আবার চেষ্টা করুন।","Something went wrong. Try again.":"কিছু একটা সমস্যা হয়েছে। আবার চেষ্টা করুন।",
-"Location is not available on this device. Type your address instead.":"এই ডিভাইসে অবস্থান পাওয়া যাচ্ছে না। ঠিকানা লিখে দিন।","Could not get your location. Allow location access or type your address.":"অবস্থান পাওয়া যায়নি। অবস্থানের অনুমতি দিন অথবা ঠিকানা লিখুন।","Road, area, nearby landmark":"রাস্তা, এলাকা, কাছের চেনা জায়গা"};
-const BNX=[[/^From about (.*)$/,"আনুমানিক শুরু $1"],[/^Step (\d) of 4$/,"ধাপ $1 / ৪"],[/^Hi, (.*)$/,"হ্যালো, $1"],[/^(.*) quoted (৳.*)$/,"$1 দাম দিয়েছে $2"],[/^Pay (৳.*)$/,"পরিশোধ করুন $1"],
+"Location is not available on this device. Type your address instead.":"এই ডিভাইসে অবস্থান পাওয়া যাচ্ছে না। ঠিকানা লিখে দিন।","Could not get your location. Allow location access or type your address.":"অবস্থান পাওয়া যায়নি। অবস্থানের অনুমতি দিন অথবা ঠিকানা লিখুন।","Road, area, nearby landmark":"রাস্তা, এলাকা, কাছের চেনা জায়গা","(optional, for updates)":"(ঐচ্ছিক, আপডেটের জন্য)","When do you want the service?":"কখন সার্ভিস চান?","When":"কখন","Choose a time in the future.":"ভবিষ্যতের একটি সময় বেছে নিন।","By sending this request you agree to the terms and privacy policy linked at the bottom of the page.":"অনুরোধ পাঠালে আপনি পেজের নিচের শর্তাবলি ও গোপনীয়তা নীতিতে সম্মত হচ্ছেন।",
+"Waiting for quotes":"দামের জন্য অপেক্ষা","Workshops near you have been alerted. This page updates by itself, and quotes show up here.":"কাছের ওয়ার্কশপগুলোকে জানানো হয়েছে। এই পেজ নিজে থেকেই হালনাগাদ হয়, দাম এখানে দেখা যাবে।","Notify me on this device":"এই ডিভাইসে আমাকে জানান","Compare and choose one. Your phone number is shared only with the workshop you choose.":"তুলনা করে একটি বেছে নিন। আপনার ফোন নম্বর শুধু বেছে নেওয়া ওয়ার্কশপকে জানানো হবে।","Choose this quote":"এই দামটি বেছে নিন","A new quote arrived":"নতুন দাম এসেছে","Your booking was updated":"আপনার বুকিং হালনাগাদ হয়েছে","Payment refunded":"পেমেন্ট ফেরত দেওয়া হয়েছে",
+"Forgot password?":"পাসওয়ার্ড ভুলে গেছেন?","Forgot your password?":"পাসওয়ার্ড ভুলে গেছেন?","Enter your email and we will send you a code.":"আপনার ইমেইল দিন, আমরা একটি কোড পাঠাব।","Send code":"কোড পাঠান","Back to log in":"লগ ইনে ফিরে যান","Set a new password":"নতুন পাসওয়ার্ড দিন","New password":"নতুন পাসওয়ার্ড","Change password":"পাসওয়ার্ড বদলান","Send a new code":"নতুন কোড পাঠান","A new code was sent":"নতুন কোড পাঠানো হয়েছে","Password changed. Log in now.":"পাসওয়ার্ড বদলানো হয়েছে। এখন লগ ইন করুন।","Enter your email.":"আপনার ইমেইল দিন।","Code expired. Request a new one.":"কোডের মেয়াদ শেষ। নতুন কোড নিন।",
+"Waking up the server. This can take up to a minute…":"সার্ভার চালু হচ্ছে। এক মিনিট পর্যন্ত লাগতে পারে…","Terms":"শর্তাবলি","Privacy":"গোপনীয়তা","Cancellation & refunds":"বাতিল ও ফেরত",
+"Choose a time within the next 60 days":"আগামী ৬০ দিনের মধ্যে একটি সময় বেছে নিন","Choose one of the quotes":"একটি দাম বেছে নিন","There is no quote to accept yet":"গ্রহণ করার মতো দাম এখনও নেই","Invalid email":"ইমেইল সঠিক নয়","A name and a valid Bangladesh phone number are required":"নাম এবং সঠিক বাংলাদেশি ফোন নম্বর দিন","Location or address is required":"অবস্থান বা ঠিকানা দিন","Payment opens after you accept a quote":"দাম গ্রহণের পরে পেমেন্ট করা যাবে","Too many attempts. Please wait a few minutes.":"অনেকবার চেষ্টা হয়েছে। কয়েক মিনিট পরে আবার চেষ্টা করুন।"};
+const BNX=[[/^(\d+) quotes? received$/,"$1টি দাম পাওয়া গেছে"],[/^rated (.*)$/,"রেটিং $1"],[/^(.*) km away$/,"$1 কিমি দূরে"],[/^about (\d+) min$/,"প্রায় $1 মিনিট"],[/^From about (.*)$/,"আনুমানিক শুরু $1"],[/^Step (\d) of 4$/,"ধাপ $1 / ৪"],[/^Hi, (.*)$/,"হ্যালো, $1"],[/^(.*) quoted (৳.*)$/,"$1 দাম দিয়েছে $2"],[/^Pay (৳.*)$/,"পরিশোধ করুন $1"],
 [/^(.*) · (.*) · rated (.*)$/,"$1 · $2 · রেটিং $3"],[/^We sent a 6-digit code to (.*)\. It expires in 10 minutes\.$/,"আমরা $1 ঠিকানায় ৬ সংখ্যার একটি কোড পাঠিয়েছি। কোডটি ১০ মিনিট পর্যন্ত কার্যকর।"]];
 let LANG=(()=>{try{return localStorage.getItem("mech_lang")||"en"}catch(e){return"en"}})();
 function tr(s){if(LANG!=="bn"||!s)return s;const k=String(s).trim();if(!k)return s;let o=BN[k];if(o==null)for(const[re,to]of BNX)if(re.test(k)){o=k.replace(re,to);break}return o==null?s:String(s).replace(k,()=>o)}
@@ -160,38 +165,42 @@ function book(){
   return head+`<h1>Your details</h1><p class="lead">We only share your phone number with a workshop after you accept its quote.</p>
   <label for="f-name">Your name</label><input id="f-name" data-f="name" value="${esc(f.name)}" autocomplete="name">
   <label for="f-phone">Phone number</label><input id="f-phone" data-f="phone" value="${esc(f.phone)}" inputmode="tel" placeholder="01XXXXXXXXX" autocomplete="tel">
+  <label for="f-email">Email <small>(optional, for updates)</small></label><input id="f-email" data-f="email" type="email" value="${esc(f.email)}" autocomplete="email">
   <label for="f-model">Vehicle model <small>(optional)</small></label><input id="f-model" data-f="model" value="${esc(f.model)}" placeholder="${f.vt==="car"?"Toyota Axio":"Honda CB150"}">
   ${f.mode!=="in_workshop"?`<label for="f-addr">${f.mode==="sos"?"Where are you now?":"Address"}</label><input id="f-addr" data-f="addr" value="${esc(f.addr)}" placeholder="Road, area, nearby landmark"><div class="act" style="margin-top:8px"><button class="btn ghost" data-act="gps">Use my current location</button></div>${f.lat?`<div class="hint">Location pinned. Adding a landmark in the address helps the mechanic find you.</div>`:""}`:""}
   <label for="f-ws">${f.mode==="in_workshop"?"Workshop":"Workshop (optional)"}</label><select id="f-ws" data-f="ws"><option value="">${f.mode==="in_workshop"?"Choose a workshop":"Any available workshop"}</option>${ws.map(w=>`<option value="${w.id}" ${f.ws===w.id?"selected":""}>${esc(w.n)} · ${esc(w.a)} · rated ${w.r}</option>`).join("")}</select>
+  ${f.mode!=="sos"?`<label for="f-when">When do you want the service? <small>(optional)</small></label><input id="f-when" data-f="when" type="datetime-local" value="${esc(f.when)}">`:""}
   <label for="f-desc">What is wrong? <small>(optional)</small></label><textarea id="f-desc" data-f="desc">${esc(f.desc)}</textarea>
   <div class="err" id="err">${esc(S.err)}</div><div class="act"><button class="btn ghost" data-act="back">Back</button><button class="btn" data-act="next">Review</button></div>`}
  const w=wsn(f.ws);
- return head+`<h1>Check and send</h1><div class="card"><dl><dt>Vehicle</dt><dd>${f.vt==="car"?"Car":"Bike"}${f.model?" · "+esc(f.model):""}</dd><dt>Type</dt><dd><span class="tag ${f.mode==="sos"?"sos":""}">${MODE[f.mode]}</span></dd><dt>Service</dt><dd>${esc(sv(f.svc).n)}</dd>${f.addr||f.lat?`<dt>Location</dt><dd>${esc(f.addr)}${f.lat?(f.addr?" · ":"")+"GPS pinned":""}</dd>`:""}<dt>Workshop</dt><dd>${w?esc(w.n):"First available workshop to quote"}</dd><dt>Contact</dt><dd>${esc(f.name)} · ${esc(f.phone)}</dd>${f.desc?`<dt>Problem</dt><dd>${esc(f.desc)}</dd>`:""}</dl></div><div class="act"><button class="btn ghost" data-act="back">Back</button><button class="btn" data-act="send">Send request</button></div>`}
+ return head+`<h1>Check and send</h1><div class="card"><dl><dt>Vehicle</dt><dd>${f.vt==="car"?"Car":"Bike"}${f.model?" · "+esc(f.model):""}</dd><dt>Type</dt><dd><span class="tag ${f.mode==="sos"?"sos":""}">${MODE[f.mode]}</span></dd><dt>Service</dt><dd>${esc(sv(f.svc).n)}</dd>${f.addr||f.lat?`<dt>Location</dt><dd>${esc(f.addr)}${f.lat?(f.addr?" · ":"")+"GPS pinned":""}</dd>`:""}<dt>Workshop</dt><dd>${w?esc(w.n):"First available workshop to quote"}</dd><dt>Contact</dt><dd>${esc(f.name)} · ${esc(f.phone)}</dd>${f.mode!=="sos"&&f.when?`<dt>When</dt><dd>${esc(f.when.replace("T"," "))}</dd>`:""}${f.desc?`<dt>Problem</dt><dd>${esc(f.desc)}</dd>`:""}</dl></div><p class="hint">By sending this request you agree to the terms and privacy policy linked at the bottom of the page.</p><div class="act"><button class="btn ghost" data-act="back">Back</button><button class="btn" data-act="send">Send request</button></div>`}
 
 function track(){
  const form=`<h1>Track a booking</h1><p class="lead">Enter your booking code and the phone number you booked with.</p><label for="t-code">Booking code</label><input id="t-code" data-t="code" value="${esc(S.tq.code)}" placeholder="MB-XXXXXX" autocapitalize="characters"><label for="t-phone">Phone number</label><input id="t-phone" data-t="phone" value="${esc(S.tq.phone)}" inputmode="tel"><div class="err" id="err">${esc(S.err)}</div><div class="act"><button class="btn" data-act="find">Find booking</button></div>`;
  const b=S.found;if(!b)return form;
  const w=b.w,paid=b.pay&&b.pay.status!=="rejected";
  let box="";
- if(b.status==="quoted")box=`<div class="card"><h2>${esc(w?.n)} quoted ${tk(b.price)}</h2><p>Accepting shares your phone number with the workshop so they can confirm the visit.</p><div class="act"><button class="btn" data-act="accept">Accept quote</button><button class="btn ghost" data-act="cancel">Decline</button></div></div>`;
+ if(b.status==="requested")box=`<div class="card"><h2>Waiting for quotes</h2><p>Workshops near you have been alerted. This page updates by itself, and quotes show up here.</p>${"Notification" in window&&Notification.permission==="default"?`<div class="act"><button class="btn ghost" data-act="notify">Notify me on this device</button></div>`:""}</div>`;
+ else if(b.status==="quoted")box=`<div class="card"><h2>${b.quotes.length} quote${b.quotes.length>1?"s":""} received</h2><p>Compare and choose one. Your phone number is shared only with the workshop you choose.</p></div>`+b.quotes.map(q=>`<div class="card"><div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap"><b>${esc(q.n)}</b><b>${tk(q.price)}</b></div><div class="hint">${[esc(q.a),q.r?`rated ${q.r} (${q.rc})`:"",q.d!=null?`${q.d} km away`:"",q.eta?`about ${q.eta} min`:""].filter(Boolean).map(x=>`<span>${x}</span>`).join(" · ")}</div>${q.note?`<p>${esc(q.note)}</p>`:""}<div class="act"><button class="btn" data-act="choose" data-qid="${q.id}">Choose this quote</button></div></div>`).join("");
  else if(["accepted","in_progress","completed"].includes(b.status)&&!paid)box=`<div class="card"><h2>Pay ${tk(b.price)}</h2><label for="p-m">Method</label><select id="p-m"><option value="bkash">bKash</option><option value="nagad">Nagad</option><option value="cash">Cash to the workshop</option></select><label for="p-t">Transaction ID <small>(bKash or Nagad)</small></label><input id="p-t"><div class="err" id="err">${esc(S.err)}</div><div class="act"><button class="btn" data-act="pay">I have paid</button></div></div>`;
  else if(paid)box=`<div class="card"><h2>Payment</h2><span class="tag ${b.pay.status==="confirmed"?"ok":""}">${b.pay.status==="confirmed"?"Confirmed by workshop":"Waiting for the workshop to confirm"}</span></div>`;
  if(b.status==="completed"&&!b.rev)box+=`<div class="card"><h2>How was the job?</h2><div class="stars" role="group" aria-label="Rating">${[1,2,3,4,5].map(n=>`<button data-star="${n}" aria-pressed="${S.rate===n}" aria-label="${n} star${n>1?"s":""}">${n}</button>`).join("")}</div><div class="act"><button class="btn alt" data-act="review">Send review</button></div></div>`;
  if(b.rev)box+=`<div class="card"><h2>Thanks for your review</h2><p>Your review is saved.</p></div>`;
  const canCancel=["requested","quoted","accepted"].includes(b.status);
  return `<button class="btn ghost" data-act="close">Back</button><h1 style="margin-top:14px">${esc(b.code)}</h1><p class="lead"><span class="tag ${b.status==="cancelled"?"bad":b.status==="completed"?"ok":""}">${STATUS[b.status]}</span></p>
- <div class="card"><dl><dt>Service</dt><dd>${esc(b.svcN)}</dd><dt>Vehicle</dt><dd>${esc(b.veh)}</dd><dt>Type</dt><dd>${MODE[b.mode]}</dd><dt>Workshop</dt><dd>${w?esc(w.n)+" · "+esc(w.a):"Waiting for a workshop"}</dd>${w&&w.ph?`<dt>Call</dt><dd><a href="tel:${esc(w.ph)}">${esc(w.ph)}</a></dd>`:""}${w&&w.ad?`<dt>Address</dt><dd>${esc(w.ad)}</dd>`:""}${b.price&&b.status!=="requested"?`<dt>Quote</dt><dd>${tk(b.price)}</dd>`:""}</dl></div>${box}
+ <div class="card"><dl><dt>Service</dt><dd>${esc(b.svcN)}</dd><dt>Vehicle</dt><dd>${esc(b.veh)}</dd><dt>Type</dt><dd>${MODE[b.mode]}</dd>${b.when?`<dt>When</dt><dd>${esc(new Date(b.when).toLocaleString("en-GB",{weekday:"short",day:"numeric",month:"short",hour:"numeric",minute:"2-digit",timeZone:"Asia/Dhaka"}))}</dd>`:""}<dt>Workshop</dt><dd>${w?esc(w.n)+" · "+esc(w.a):"Waiting for a workshop"}</dd>${w&&w.ph?`<dt>Call</dt><dd><a href="tel:${esc(w.ph)}">${esc(w.ph)}</a></dd>`:""}${w&&w.ad?`<dt>Address</dt><dd>${esc(w.ad)}</dd>`:""}${b.price&&b.status!=="requested"?`<dt>Quote</dt><dd>${tk(b.price)}</dd>`:""}</dl></div>${box}
  <div class="card"><h2>Progress</h2><ul class="tl">${b.ev.map(e=>`<li>${STATUS[e[0]]||"Update"}<br><small>${esc(e[1])}</small></li>`).join("")}</ul></div>
- ${canCancel&&b.status!=="quoted"?`<button class="btn ghost" data-act="cancel">Cancel booking</button>`:""}`}
+ ${canCancel?`<button class="btn ghost" data-act="cancel">Cancel booking</button>`:""}`}
 
 function account(){
  const u=S.user;
  if(u){const l=S.mine;return `<h1>Hi, ${esc(u.name.split(" ")[0])}</h1><p class="lead">${esc(u.email)}</p><h2>Your bookings</h2>${l.length?l.map(b=>`<div class="card"><div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap"><b>${esc(b.svcN)}</b><span class="tag">${STATUS[b.status]}</span></div><div class="hint">${esc(b.code)} · ${esc(b.veh)}</div><div class="act"><button class="btn alt" data-go="track" data-code="${b.code}" data-phone="${b.phone}">Open</button></div></div>`).join(""):`<div class="empty">No bookings yet. Book a repair and it shows up here.</div>`}<div class="act"><button class="btn ghost" data-act="logout">Log out</button></div>`}
  const seg=`<div class="seg" role="group" aria-label="Account"><button data-auth="login" aria-pressed="${S.auth==="login"}">Log in</button><button data-auth="register" aria-pressed="${S.auth==="register"}">Create account</button></div>`;
- if(S.otp)return `<h1>Check your email</h1><p class="lead">We sent a 6-digit code to ${esc(S.otp.email)}. It expires in 10 minutes.</p><label for="a-code">Code</label><input id="a-code" inputmode="numeric" maxlength="6" autocomplete="one-time-code"><div class="err" id="err">${esc(S.err)}</div><div class="act"><button class="btn" data-act="verify">Verify</button></div>`;
+ if(S.auth==="forgot")return S.fp?`<h1>Set a new password</h1><p class="lead">We sent a 6-digit code to ${esc(S.fp.email)}.</p><label for="a-code">Code</label><input id="a-code" inputmode="numeric" maxlength="6" autocomplete="one-time-code"><label for="a-pw">New password <small>(8 characters or more)</small></label><input id="a-pw" type="password" autocomplete="new-password"><div class="err" id="err">${esc(S.err)}</div><div class="act"><button class="btn" data-act="reset">Change password</button><button class="btn ghost" data-auth="login">Back to log in</button></div>`:`<h1>Forgot your password?</h1><p class="lead">Enter your email and we will send you a code.</p><label for="a-email">Email</label><input id="a-email" type="email" autocomplete="email"><div class="err" id="err">${esc(S.err)}</div><div class="act"><button class="btn" data-act="forgot">Send code</button><button class="btn ghost" data-auth="login">Back to log in</button></div>`;
+ if(S.otp)return `<h1>Check your email</h1><p class="lead">We sent a 6-digit code to ${esc(S.otp.email)}. It expires in 10 minutes.</p><label for="a-code">Code</label><input id="a-code" inputmode="numeric" maxlength="6" autocomplete="one-time-code"><div class="err" id="err">${esc(S.err)}</div><div class="act"><button class="btn" data-act="verify">Verify</button><button class="btn ghost" data-act="resend">Send a new code</button></div>`;
  return `<h1>Your account</h1><p class="lead">An account keeps all your bookings in one place. You can still book without one.</p>${seg}
  ${S.auth==="register"?`<label for="a-name">Full name</label><input id="a-name" autocomplete="name"><label for="a-phone">Phone number</label><input id="a-phone" inputmode="tel" placeholder="01XXXXXXXXX">`:""}
- <label for="a-email">Email</label><input id="a-email" type="email" autocomplete="email"><label for="a-pw">Password ${S.auth==="register"?"<small>(8 characters or more)</small>":""}</label><input id="a-pw" type="password" autocomplete="${S.auth==="register"?"new-password":"current-password"}"><div class="err" id="err">${esc(S.err)}</div><div class="act"><button class="btn" data-act="${S.auth}">${S.auth==="login"?"Log in":"Create account"}</button></div>`}
+ <label for="a-email">Email</label><input id="a-email" type="email" autocomplete="email"><label for="a-pw">Password ${S.auth==="register"?"<small>(8 characters or more)</small>":""}</label><input id="a-pw" type="password" autocomplete="${S.auth==="register"?"new-password":"current-password"}"><div class="err" id="err">${esc(S.err)}</div><div class="act"><button class="btn" data-act="${S.auth}">${S.auth==="login"?"Log in":"Create account"}</button></div>${S.auth==="login"?`<div class="act"><button class="btn ghost" data-auth="forgot">Forgot password?</button></div>`:""}`}
 
 function render(){
  $("#tabs").innerHTML=[["home","Home"],["book","Book a repair"],["track","Track"],["account",S.user?"My bookings":"Account"]].map(([k,l])=>`<button role="tab" data-tab="${k}" aria-selected="${S.tab===k}">${l}</button>`).join("");
@@ -212,7 +221,7 @@ document.addEventListener("click",async e=>{
  if(d.vt){S.f.vt=d.vt;S.f.svc=null}
  if(d.mode){S.f.mode=d.mode;S.f.svc=null;S.f.ws=""}
  if(d.svc)S.f.svc=+d.svc;
- if(d.auth)S.auth=d.auth;
+ if(d.auth){S.auth=d.auth;S.fp=null}
  if(d.star)S.rate=+d.star;
  busy=true;
  try{
@@ -221,15 +230,19 @@ document.addEventListener("click",async e=>{
   switch(d.act){
   case"next":
    if(S.step===2&&!S.f.svc)return fail("Choose a service to continue.");
-   if(S.step===3){const f=S.f;if(!f.name.trim())return fail("Enter your name.");if(!okPhone(f.phone))return fail("Enter a valid Bangladesh mobile number, like 01712345678.");if(f.mode!=="in_workshop"&&!f.addr.trim()&&!f.lat)return fail("Tell us where the vehicle is.");if(f.mode==="in_workshop"&&!f.ws)return fail("Choose a workshop.")}
+   if(S.step===3){const f=S.f;if(!f.name.trim())return fail("Enter your name.");if(!okPhone(f.phone))return fail("Enter a valid Bangladesh mobile number, like 01712345678.");if(f.mode!=="in_workshop"&&!f.addr.trim()&&!f.lat)return fail("Tell us where the vehicle is.");if(f.mode==="in_workshop"&&!f.ws)return fail("Choose a workshop.");if(f.mode!=="sos"&&f.when&&new Date(f.when)<new Date())return fail("Choose a time in the future.")}
    S.step++;break;
   case"back":S.step--;break;
   case"send":S.f.phone=nPhone(S.f.phone);S.done=await api.create(S.f);S.tq={code:S.done,phone:S.f.phone};if(S.user)loadMine();break;
-  case"again":S.done=null;S.step=1;S.f.svc=null;S.f.lat=S.f.lng=null;break;
+  case"again":S.done=null;S.step=1;S.f.svc=null;S.f.lat=S.f.lng=null;S.f.when="";break;
   case"gps":await new Promise((res,rej)=>{if(!navigator.geolocation)return rej(Error("Location is not available on this device. Type your address instead."));navigator.geolocation.getCurrentPosition(p=>{S.f.lat=+p.coords.latitude.toFixed(6);S.f.lng=+p.coords.longitude.toFixed(6);res()},()=>rej(Error("Could not get your location. Allow location access or type your address.")),{enableHighAccuracy:true,timeout:15000})});toast("Location saved");break;
   case"find":S.found=await api.find(S.tq.code,S.tq.phone);S.rate=0;break;
   case"close":S.found=null;break;
-  case"accept":await api.accept(b);await again("Quote accepted");break;
+  case"choose":await call("POST",`/bookings/${b.code}/accept`,{phone:b.phone,quote_id:d.qid});await again("Quote accepted");break;
+  case"notify":if("Notification" in window)await Notification.requestPermission();break;
+  case"forgot":{const em=val("#a-email").trim().toLowerCase();if(!em)return fail("Enter your email.");await call("POST","/auth/forgot",{email:em});S.fp={email:em};break}
+  case"reset":{const pw=val("#a-pw");if(pw.length<8)return fail("Password needs 8 characters or more.");await call("POST","/auth/reset",{email:S.fp.email,code:val("#a-code").trim(),password:pw});S.fp=null;S.auth="login";toast("Password changed. Log in now.");break}
+  case"resend":await call("POST","/auth/resend-otp",{email:S.otp.email});toast("A new code was sent");break;
   case"cancel":await api.cancel(b);await again("Booking cancelled");break;
   case"pay":{const m=val("#p-m"),t=val("#p-t").trim();if(m!=="cash"&&!t)return fail("Enter the transaction ID from your payment message.");await api.pay(b,m,t);await again("Payment sent");break}
   case"review":if(!S.rate)return toast("Pick a rating from 1 to 5");await api.review(b,S.rate);await again("Thanks for your review");break;
@@ -243,6 +256,10 @@ document.addEventListener("click",async e=>{
   case"logout":TOKEN.set("");saveUser(null);S.mine=[];break}
  }catch(x){fail(x.message);return}finally{busy=false}
  render();window.scrollTo(0,0)});
+function notifyUser(m){toast(m);try{if("Notification" in window&&Notification.permission==="granted"&&document.hidden)new Notification("MECH",{body:tr(m)})}catch(e){}}
+async function poll(){const b=S.found;if(!b||S.tab!=="track"||busy||["completed","cancelled"].includes(b.status))return;const a=document.activeElement;if(a&&/INPUT|SELECT|TEXTAREA/.test(a.tagName))return;
+ try{const n=await api.find(b.code,b.phone);if(n.status!==b.status||n.quotes.length!==b.quotes.length||(n.pay&&n.pay.status)!==(b.pay&&b.pay.status)){S.found=n;render();notifyUser(n.quotes.length>b.quotes.length?"A new quote arrived":"Your booking was updated")}}catch(e){}}
+setInterval(poll,15000);
 async function init(){
  render();
  try{const[a,b]=await Promise.all([call("GET","/services"),call("GET","/workshops")]);

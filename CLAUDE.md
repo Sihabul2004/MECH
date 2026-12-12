@@ -23,6 +23,5 @@ payment is bKash/Nagad/cash, confirmed by the workshop or admin; the platform ke
 - Do not add paid services or heavy dependencies without being asked.
 
 ## Status
-Done: schema, API, customer app (home page, 4-step booking, GPS pin, tracking, pay, review, accounts, Bangla/English toggle), staff portal (workshop + admin, map link for pinned SOS), CI, Render blueprint.
-Next, in order: (1) fix anything the first real run on Neon shows; (2) redesign the UI (owner will say what to change; palette now charcoal #23272d, steel #3f6b8f, orange #c4541f, Archivo + Public Sans);
-(3) Bangla for the staff portal and a native-speaker review of `BN` strings in customer.html; (4) SMS or push notifications; (5) admin: refunds, workshop commission reports.
+Done and tested (API on real Postgres, pages against a fake API, all in CI): schema, API, customer app (home page, 4-step booking, GPS pin, scheduling, compare competing quotes, tracking with auto-refresh, pay, review, accounts, forgot password, Bangla/English), staff portal (workshop: requests with distance, quote and update quote, new-request alerts, jobs, payments, profile, pause switch, earnings and fees due, reviews; admin: approvals, bookings with cancel, payments with refund, fee dues with settle, services editor; Bangla/English), legal pages, email alerts (SMTP), CI, Render blueprint.
+Not done: first run on real Neon/Render and a manual end-to-end check in a browser; redesign (owner will say what to change; palette charcoal #23272d, steel #3f6b8f, orange #c4541f, Archivo + Public Sans); native-speaker review of the Bangla strings (`BN` in both pages) and of the legal pages; photo upload; installable app (manifest + icons); SMS (paid, so skipped).

@@ -122,3 +122,25 @@ INSERT INTO services (name, category, vehicle, sos_ok, base_price) VALUES
   ('Denting & painting',               'Body',       'both', false, 6000),
   ('Diagnostics (engine light / scan)','Diagnostics','both', false, 1000)
 ON CONFLICT (name) DO NOTHING;
+
+-- ---- v3.1 additions (all idempotent) ----
+ALTER TABLE email_otps ADD COLUMN IF NOT EXISTS purpose text NOT NULL DEFAULT 'verify';   -- verify | reset
+ALTER TABLE workshops  ADD COLUMN IF NOT EXISTS available boolean NOT NULL DEFAULT true;  -- accepting new jobs
+ALTER TABLE bookings   ADD COLUMN IF NOT EXISTS guest_email text;                         -- optional, for updates
+ALTER TABLE payments   ADD COLUMN IF NOT EXISTS fee_settled_at timestamptz;               -- platform fee paid by workshop
+ALTER TABLE payments DROP CONSTRAINT IF EXISTS payments_status_check;
+ALTER TABLE payments ADD CONSTRAINT payments_status_check CHECK (status IN ('pending','confirmed','rejected','refunded'));
+
+-- Several workshops can quote one request; the customer picks one.
+CREATE TABLE IF NOT EXISTS quotes (
+  id          uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  booking_id  uuid NOT NULL REFERENCES bookings(id) ON DELETE CASCADE,
+  workshop_id uuid NOT NULL REFERENCES workshops(id) ON DELETE CASCADE,
+  price       numeric(10,2) NOT NULL,
+  eta_minutes int,
+  note        text,
+  status      text NOT NULL DEFAULT 'active' CHECK (status IN ('active','chosen','declined')),
+  created_at  timestamptz NOT NULL DEFAULT now(),
+  UNIQUE (booking_id, workshop_id)
+);
+CREATE INDEX IF NOT EXISTS quotes_booking_idx ON quotes (booking_id, status);
