@@ -1,0 +1,32 @@
+# Render Blueprint: New > Blueprint > pick this repo. Every push to main then redeploys by itself.
+# If these files live in a subfolder of a bigger repo (for example MECH/v3), add:  rootDir: v3
+services:
+  - type: web
+    name: mech-v3
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: python v3_api.py
+    healthCheckPath: /api/v3/health
+    autoDeployTrigger: checksPass   # deploy only after CI is green
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.3
+      - key: SECRET_KEY
+        generateValue: true
+      - key: DATABASE_URL
+        sync: false          # paste your Neon connection string once
+      - key: ADMIN_EMAIL
+        sync: false
+      - key: ADMIN_PASSWORD
+        sync: false
+      - key: SMTP_HOST
+        sync: false
+      - key: SMTP_PORT
+        value: "587"
+      - key: SMTP_USER
+        sync: false
+      - key: SMTP_PASS
+        sync: false
+      - key: SMTP_FROM
+        sync: false

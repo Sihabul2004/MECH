@@ -1,0 +1,14 @@
+# Optional: keeps the free Render service from sleeping. Does nothing until you add a
+# repository variable APP_URL (Settings > Secrets and variables > Actions > Variables),
+# for example https://mech-v3.onrender.com
+name: Keep alive
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+jobs:
+  ping:
+    if: ${{ vars.APP_URL != '' }}
+    runs-on: ubuntu-latest
+    steps:
+      - run: curl -fsS --max-time 60 "${{ vars.APP_URL }}/api/v3/health"

@@ -59,3 +59,10 @@ Admin: `GET /admin/overview|workshops|bookings|payments`, `POST /admin/workshops
 requested → (workshop quotes) quoted → (customer accepts) accepted → in_progress → completed
 Payment: customer submits bKash/Nagad trx ID or cash → workshop or admin confirms → platform fee (default 10%) is recorded.
 Customer phone is hidden from workshops until the customer accepts the quote.
+
+## Automation (set up once, then it runs itself)
+- **GitHub Actions CI** (`.github/workflows/ci.yml`): every push runs the API tests on a real Postgres and checks the pages parse.
+- **Render deploys itself**: connect the repo once with the Blueprint (`render.yaml`); after that every push to `main` redeploys once CI is green.
+- **Neon schema** updates itself: `schema.sql` is applied on every start.
+- **Keep-alive** (optional): add a repo variable `APP_URL` and `keepalive.yml` pings the free Render service every 10 minutes.
+- **`CLAUDE.md`** holds the project brief, so Claude Code can continue the work on its own.
