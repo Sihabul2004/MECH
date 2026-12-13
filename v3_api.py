@@ -62,15 +62,36 @@ _pool = None
 def _get_pool():
     global _pool
     if _pool is None:
-        _pool = psycopg2.pool.ThreadedConnectionPool(1, 8, os.environ["DATABASE_URL"])
+        # keepalives + connect_timeout help with Neon, which drops idle connections when its compute sleeps
+        _pool = psycopg2.pool.ThreadedConnectionPool(
+            1, 8, os.environ["DATABASE_URL"], connect_timeout=15,
+            keepalives=1, keepalives_idle=30, keepalives_interval=10, keepalives_count=3)
     return _pool
+
+
+def _checkout():
+    """Get a live connection; silently replace any that the server closed while idle."""
+    pool = _get_pool()
+    for attempt in range(4):
+        conn = pool.getconn()
+        try:
+            if conn.closed:
+                raise psycopg2.OperationalError("closed")
+            with conn.cursor() as c:
+                c.execute("SELECT 1")
+            conn.rollback()
+            return pool, conn
+        except (psycopg2.OperationalError, psycopg2.InterfaceError):
+            pool.putconn(conn, close=True)
+            if attempt == 3:
+                raise
+    raise psycopg2.OperationalError("no database connection")
 
 
 @contextmanager
 def db():
     """Yield a dict cursor; commit on success, rollback on error."""
-    pool = _get_pool()
-    conn = pool.getconn()
+    pool, conn = _checkout()
     try:
         with conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor) as cur:
             yield cur
